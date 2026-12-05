@@ -20,6 +20,7 @@
       padding: 10px 30px; border: 1px solid #58dcff; border-radius: 4px;
       background: #132533; color: inherit; font: inherit; cursor: pointer;
     }
+    button:disabled { opacity: .65; cursor: progress; }
     #status { min-height: 1.5em; margin: 12px 0 0; }
   </style>
 </head>
@@ -28,7 +29,7 @@
     <canvas id="game" tabindex="0" aria-label="BEVYTRIS game"></canvas>
     <div id="launcher">
       <h1>BEVYTRIS</h1>
-      <button id="play" type="button">Play</button>
+      <button id="play" type="button" disabled>Play</button>
       <p id="status" role="status">Keyboard and gamepad supported.</p>
       <noscript>Enable JavaScript to play.</noscript>
     </div>

@@ -22,3 +22,5 @@ play.addEventListener("click", async () => {
     status.textContent = "The game could not start. Reload the page to try again.";
   }
 });
+
+play.disabled = false;
