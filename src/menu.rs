@@ -13,16 +13,13 @@ use crate::config::{Action, GameSettings, Opponent, UiAction, key_label, save_se
 use crate::core::ai::{AiProfile, MAX_STAGE};
 use crate::i18n::{Locale, Strings, action_label, ui_action_label};
 use crate::input::{PadAction, PadInput};
-use crate::music::{Jukebox, MusicEngine};
+use crate::music::{Jukebox, MusicEngine, SAMPLE_RATE, Scene, Track};
 use crate::progress::Progress;
 use crate::session::{
     GameSession, LastRound, MatchState, PrimaryPlayer, RaceResult, SessionResult, StageClear,
     format_race_time,
 };
 use crate::state::{AppState, GameMode, PlayState};
-use bevytris_chiptune::Inst;
-use bevytris_chiptune::compose::{Groove, Kit, Meter, Profile};
-use rand::Rng as _;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MenuAction {
@@ -1271,31 +1268,42 @@ fn setup_custom(mut commands: Commands, mut cursor: ResMut<MenuCursor>, locale: 
 // Listening room
 // ---------------------------------------------------------------------------
 
-/// One adjustable row of the listening room. Deliberately not built on
+/// One row of the listening room: a piece, or (at [`Track::ALL`]'s
+/// length) the now-playing line. Deliberately not built on
 /// [`MenuAction`]: those rows all read and write `GameSettings`, and none
 /// of this belongs in a file that gets saved to disk.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 struct JukeboxRow(usize);
 
-const JUKEBOX_ROWS: usize = 9;
-
-/// The melody instruments the LEAD row cycles through, plus AUTO.
-const JUKEBOX_LEADS: [Inst; 7] = [
-    Inst::Soft,
-    Inst::Pluck,
-    Inst::Sustain,
-    Inst::Piano,
-    Inst::Guitar,
-    Inst::Marimba,
-    Inst::Brass,
-];
+const JUKEBOX_ROWS: usize = Track::ALL.len();
 
 #[derive(Resource, Default)]
 struct JukeboxCursor(usize);
 
-fn setup_jukebox(mut commands: Commands, mut cursor: ResMut<JukeboxCursor>, locale: Res<Locale>) {
+/// Where in the game a piece plays, as the listening room names it.
+fn scene_label(s: &Strings, track: Track) -> &'static str {
+    match track.scene() {
+        Scene::Title => s.jb_title,
+        Scene::Solo => s.jb_solo,
+        Scene::Zen => s.jb_zen,
+        Scene::ZenPeak => s.jb_zen_peak,
+        Scene::Versus => s.jb_versus,
+        Scene::Result => s.jb_result,
+    }
+}
+
+fn setup_jukebox(
+    mut commands: Commands,
+    mut cursor: ResMut<JukeboxCursor>,
+    jukebox: Res<Jukebox>,
+    locale: Res<Locale>,
+) {
     let s = locale.s();
-    cursor.0 = 0;
+    // Start on whatever was last chosen, so coming back resumes there.
+    cursor.0 = Track::ALL
+        .iter()
+        .position(|t| *t == jukebox.track)
+        .unwrap_or(0);
     commands
         .spawn((
             Node {
@@ -1321,7 +1329,7 @@ fn setup_jukebox(mut commands: Commands, mut cursor: ResMut<JukeboxCursor>, loca
                     Node {
                         flex_direction: FlexDirection::Column,
                         align_items: AlignItems::Center,
-                        row_gap: px(6),
+                        row_gap: px(4),
                         padding: UiRect::axes(px(48), px(28)),
                         ..default()
                     },
@@ -1345,7 +1353,7 @@ fn setup_jukebox(mut commands: Commands, mut cursor: ResMut<JukeboxCursor>, loca
                         parent.spawn((
                             Text::new(""),
                             TextFont {
-                                font_size: FontSize::Px(20.0),
+                                font_size: FontSize::Px(18.0),
                                 ..default()
                             },
                             TextColor(Color::srgb(0.75, 0.8, 0.9)),
@@ -1354,7 +1362,7 @@ fn setup_jukebox(mut commands: Commands, mut cursor: ResMut<JukeboxCursor>, loca
                         ));
                     }
                     parent.spawn((
-                        Text::new(s.jukebox_now),
+                        Text::new(""),
                         TextFont {
                             font_size: FontSize::Px(18.0),
                             ..default()
@@ -1407,79 +1415,18 @@ fn jukebox_input(
         cursor.0 = (cursor.0 + JUKEBOX_ROWS - 1) % JUKEBOX_ROWS;
         sfx.write(PlaySfx::new(Sfx::MenuMove));
     }
-
-    // WASD alongside the arrows, matching the up/down keys above.
-    let right = ui_pressed(&keys, &settings, UiAction::Right) || pad.just_pressed(PadAction::Right);
-    let left = ui_pressed(&keys, &settings, UiAction::Left) || pad.just_pressed(PadAction::Left);
-    // Confirm re-rolls the seed wherever the cursor is: it is the thing
-    // you want most often, and there is nothing else to confirm.
-    let reroll = ui_pressed(&keys, &settings, UiAction::Confirm)
-        || keys.just_pressed(KeyCode::KeyR)
-        || pad.just_pressed(PadAction::Confirm);
-    if reroll {
-        jukebox.seed = rand::rng().random();
+    let play =
+        ui_pressed(&keys, &settings, UiAction::Confirm) || pad.just_pressed(PadAction::Confirm);
+    if play {
+        jukebox.track = Track::ALL[cursor.0];
         sfx.write(PlaySfx::new(Sfx::MenuSelect));
-        return;
-    }
-    let step = if right {
-        1
-    } else if left {
-        -1
-    } else {
-        return;
-    };
-    sfx.write(PlaySfx::new(Sfx::MenuMove));
-    match cursor.0 {
-        // Walking the seed one at a time is useless; a nudge that lands
-        // somewhere else entirely is the point.
-        0 => jukebox.seed = jukebox.seed.wrapping_add(step as u64),
-        1 => {
-            let i = Profile::ALL
-                .iter()
-                .position(|p| *p == jukebox.profile)
-                .unwrap_or(0);
-            jukebox.profile =
-                Profile::ALL[(i as i32 + step).rem_euclid(Profile::ALL.len() as i32) as usize];
-        }
-        2 => jukebox.meter = cycle_option(jukebox.meter, &Meter::ALL, step),
-        3 => jukebox.kit = cycle_option(jukebox.kit, &Kit::ALL, step),
-        4 => jukebox.groove = cycle_option(jukebox.groove, &Groove::ALL, step),
-        // AUTO sits below 0%, so stepping left off the bottom hands the
-        // choice back to the preset rather than clamping at "0".
-        5 => {
-            jukebox.smooth = match (jukebox.smooth, step) {
-                (None, 1) => Some(0.0),
-                (None, _) => None,
-                (Some(v), _) => {
-                    let next = v + 0.1 * step as f32;
-                    if next < -0.01 {
-                        None
-                    } else {
-                        Some(next.min(1.0))
-                    }
-                }
-            }
-        }
-        6 => jukebox.lead = cycle_option(jukebox.lead, &JUKEBOX_LEADS, step),
-        7 => jukebox.intensity = (jukebox.intensity + 0.1 * step as f32).clamp(0.0, 1.0),
-        _ => jukebox.zone = !jukebox.zone,
     }
 }
 
-/// Cycle through `AUTO` and then every value, so the roll can always be
-/// handed back to the composer.
-fn cycle_option<T: Copy + PartialEq>(current: Option<T>, all: &[T], step: i32) -> Option<T> {
-    let len = all.len() as i32 + 1;
-    let i = match current {
-        None => 0,
-        Some(v) => all.iter().position(|x| *x == v).unwrap_or(0) as i32 + 1,
-    };
-    let next = (i + step).rem_euclid(len);
-    if next == 0 {
-        None
-    } else {
-        Some(all[(next - 1) as usize])
-    }
+/// `m:ss`, for the now-playing line.
+fn clock(frames: u64) -> String {
+    let secs = frames / SAMPLE_RATE as u64;
+    format!("{}:{:02}", secs / 60, secs % 60)
 }
 
 fn refresh_jukebox(
@@ -1490,65 +1437,38 @@ fn refresh_jukebox(
     mut rows: Query<(&JukeboxRow, &mut Text, &mut TextColor)>,
 ) {
     let s = locale.s();
-    let auto = s.jukebox_auto;
     for (row, mut text, mut color) in &mut rows {
         if row.0 == JUKEBOX_ROWS {
-            // The engine's own report, so what is on screen is what is
+            // The stream's own report, so what is on screen is what is
             // actually sounding rather than what was asked for.
-            text.0 = match engine.now_playing() {
-                Some(info) => format!("♪ {}  [{}]", info.label(), info.layer_list()),
+            text.0 = match engine.link.now() {
+                Some((track, played)) => {
+                    let score = engine.score(track);
+                    format!(
+                        "♪ {}  {} / {}",
+                        score.title,
+                        clock(score.file_frame(played)),
+                        clock(score.loop_end)
+                    )
+                }
                 None => String::new(),
             };
             continue;
         }
-        let (label, value) = match row.0 {
-            0 => (s.jb_seed, format!("0x{:x}", jukebox.seed)),
-            1 => (s.jb_preset, jukebox.profile.name().to_string()),
-            2 => (
-                s.jb_meter,
-                jukebox
-                    .meter
-                    .map_or(auto.to_string(), |m| m.name().to_string()),
-            ),
-            3 => (
-                s.jb_kit,
-                jukebox
-                    .kit
-                    .map_or(auto.to_string(), |k| k.name().to_string()),
-            ),
-            4 => (
-                s.jb_groove,
-                jukebox
-                    .groove
-                    .map_or(auto.to_string(), |g| g.name().to_uppercase()),
-            ),
-            5 => (
-                s.jb_smooth,
-                jukebox
-                    .smooth
-                    .map_or(auto.to_string(), |v| format!("{:.0}%", v * 100.0)),
-            ),
-            6 => (
-                s.jb_lead,
-                jukebox.lead.map_or(auto.to_string(), |i| {
-                    bevytris_chiptune::compose::lead_name(i).to_uppercase()
-                }),
-            ),
-            7 => (s.jb_intensity, format!("{:.0}%", jukebox.intensity * 100.0)),
-            _ => (
-                s.jb_zone,
-                if jukebox.zone { "ON" } else { "OFF" }.to_string(),
-            ),
-        };
+        let track = Track::ALL[row.0];
         let selected = cursor.0 == row.0;
+        let playing = jukebox.track == track;
         text.0 = format!(
-            "{} {:<11} {}",
+            "{} {:<16} {} {}",
             if selected { ">" } else { " " },
-            label,
-            value
+            scene_label(s, track),
+            engine.score(track).title,
+            if playing { "♪" } else { " " },
         );
         color.0 = if selected {
             Color::srgb(0.95, 0.98, 1.0)
+        } else if playing {
+            Color::srgb(0.55, 0.95, 0.85)
         } else {
             Color::srgb(0.6, 0.65, 0.75)
         };
@@ -1560,97 +1480,19 @@ mod jukebox_tests {
     use super::*;
 
     #[test]
-    fn cycling_an_option_visits_auto_and_every_value() {
-        // Right from AUTO walks the values in order and comes back.
-        let mut m = None;
-        let mut seen = Vec::new();
-        for _ in 0..Meter::ALL.len() + 1 {
-            m = cycle_option(m, &Meter::ALL, 1);
-            seen.push(m);
-        }
-        assert_eq!(seen.len(), 4);
-        assert_eq!(seen[0], Some(Meter::Four));
-        assert_eq!(seen[1], Some(Meter::Three));
-        assert_eq!(seen[2], Some(Meter::Six));
-        assert_eq!(seen[3], None, "the cycle must return to AUTO");
-
-        // Left is the exact inverse.
-        assert_eq!(cycle_option(None, &Meter::ALL, -1), Some(Meter::Six));
-        assert_eq!(cycle_option(Some(Meter::Four), &Meter::ALL, -1), None);
-
-        // Two values behave the same way.
-        assert_eq!(cycle_option(None, &Groove::ALL, 1), Some(Groove::Normal));
-        assert_eq!(cycle_option(Some(Groove::HardBass), &Groove::ALL, 1), None);
-        assert_eq!(cycle_option(Some(Kit::Sampled), &Kit::ALL, 1), Some(Kit::Hard));
-    }
-
-    #[test]
-    fn every_jukebox_row_is_reachable_and_labelled() {
-        // The cursor wraps over exactly the rows the screen spawns, and
-        // the extra row index is the now-playing line rather than a
-        // seventh setting.
-        assert_eq!(JUKEBOX_ROWS, 9);
-        let s = crate::i18n::EN;
-        for label in [
-            s.jb_seed,
-            s.jb_preset,
-            s.jb_meter,
-            s.jb_kit,
-            s.jb_groove,
-            s.jb_smooth,
-            s.jb_lead,
-            s.jb_intensity,
-            s.jb_zone,
-        ] {
-            assert!(!label.is_empty());
-        }
-    }
-
-    /// The LEAD row offers every melody instrument the engine has, so a
-    /// new one cannot be added and then be unreachable for auditioning.
-    #[test]
-    fn the_lead_row_offers_every_melody_instrument() {
-        use bevytris_chiptune::ALL_INSTRUMENTS;
-        for inst in ALL_INSTRUMENTS {
-            if inst.is_melody() {
-                assert!(
-                    JUKEBOX_LEADS.contains(&inst),
-                    "{inst:?} cannot be picked in the listening room"
-                );
+    fn every_piece_has_a_row_and_a_label() {
+        assert_eq!(JUKEBOX_ROWS, Track::ALL.len());
+        for strings in [crate::i18n::EN, crate::i18n::JA] {
+            for track in Track::ALL {
+                assert!(!scene_label(&strings, track).is_empty(), "{track:?}");
             }
         }
-        for inst in JUKEBOX_LEADS {
-            assert!(inst.is_melody(), "{inst:?} cannot carry a tune");
-        }
     }
 
-    /// The MELODY row steps 0..100% and drops off the bottom into AUTO,
-    /// which is the only way back to "let the preset decide".
     #[test]
-    fn the_melody_row_walks_auto_through_full() {
-        let step = |v: Option<f32>, step: i32| -> Option<f32> {
-            match (v, step) {
-                (None, 1) => Some(0.0),
-                (None, _) => None,
-                (Some(v), _) => {
-                    let next = v + 0.1 * step as f32;
-                    if next < -0.01 {
-                        None
-                    } else {
-                        Some(next.min(1.0))
-                    }
-                }
-            }
-        };
-        assert_eq!(step(None, 1), Some(0.0));
-        assert_eq!(step(Some(0.0), -1), None, "left off 0% returns to AUTO");
-        assert_eq!(step(None, -1), None, "AUTO is the bottom of the range");
-        // Climbs to 100% and stops there.
-        let mut v = Some(0.0);
-        for _ in 0..20 {
-            v = step(v, 1);
-        }
-        assert_eq!(v, Some(1.0));
+    fn the_clock_reads_minutes_and_seconds() {
+        assert_eq!(clock(0), "0:00");
+        assert_eq!(clock(SAMPLE_RATE as u64 * 75), "1:15");
     }
 }
 

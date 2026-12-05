@@ -3,9 +3,8 @@
 //! assets/CREDITS.md). Combo sounds are one coin sample pitched up a
 //! pentatonic step per combo.
 //!
-//! There are no music files. The BGM is generated at runtime — see
-//! `src/music.rs` and `crates/chiptune`. What lives here is the half of
-//! the plumbing the two share: the [`Bgm`] marker, the volume slider, the
+//! The BGM lives in `src/music.rs`. What lives here is the half of the
+//! plumbing the two share: the [`Bgm`] marker, the volume slider, the
 //! zone duck, pause/resume and the corner "now playing" toast, all of
 //! which are sink-level and source-agnostic.
 

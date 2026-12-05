@@ -1797,7 +1797,6 @@ name = "bevytris"
 version = "0.7.0"
 dependencies = [
  "bevy",
- "bevytris-chiptune",
  "bevytris-core",
  "dirs",
  "rand 0.9.5",
@@ -1806,10 +1805,6 @@ dependencies = [
  "serde_json",
  "sys-locale",
 ]
-
-[[package]]
-name = "bevytris-chiptune"
-version = "0.5.0"
 
 [[package]]
 name = "bevytris-core"

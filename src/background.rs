@@ -11,7 +11,7 @@
 //!   squares through the middle.
 //! * GARDEN, FRACTAL, SUNSET, AUTOMATON — plants, a Sierpinski carpet
 //!   zoom, a pixel sunset, and Conway's Life.
-//! * PIANOROLL — the score the auto-composer is generating right now,
+//! * PIANOROLL — the score of the music that is playing right now,
 //!   scrolling past a fixed playhead.
 //!
 //! One scene is rolled per match and stays for the whole of it — long
@@ -26,12 +26,11 @@
 //! [`StarSurge`] on big clears).
 
 use bevy::prelude::*;
-use bevytris_chiptune::Voice;
 use rand::Rng;
 
 use crate::audio::PlaySfx;
 use crate::emissive;
-use crate::music::{MusicEngine, ScoreFeed};
+use crate::music::{MusicEngine, ScoreFeed, role};
 use crate::session::{GameSession, PrimaryPlayer, ZenPeak};
 use crate::state::AppState;
 
@@ -947,7 +946,7 @@ fn setup_background(mut commands: Commands, asset_server: Res<AssetServer>) {
             }
         });
 
-    // PIANOROLL — the composer's own score, scrolling right to left past
+    // PIANOROLL — the playing piece's own score, scrolling right to left past
     // a fixed playhead. Horizontal on purpose: tetrominoes already own
     // the vertical axis, and falling notes make the piece look like it is
     // drifting sideways. It also survives the opaque board slab, since
@@ -1033,7 +1032,7 @@ fn update_audio_pulse(
     let mut real = [0.0f32; BANDS];
     for n in &feed.notes {
         // Drums carry no pitch and would all pile into one band.
-        if n.voice >= Voice::Perc as u8 || n.at > feed.pos || feed.pos >= n.end {
+        if n.voice == role::DRUMS || n.at > feed.pos || feed.pos >= n.end {
             continue;
         }
         let idx = (n.midi % 12) as usize + if n.midi >= 60 { 12 } else { 0 };
@@ -1754,12 +1753,13 @@ struct RollPart(usize);
 const ROLL_LOW_MIDI: i32 = 33;
 const ROLL_ROWS: usize = 56;
 const ROLL_ROW_H: f32 = 12.0;
-/// Eight voices at up to sixteen notes a bar over four bars of visible
+/// A dense band arrangement at up to a hundred notes a bar over five bars of visible
 /// score; the AUTOMATON scene already ships 2040 sprites, so there is
 /// plenty of headroom.
 const ROLL_NOTES: usize = 512;
 /// Scroll rate. Sized so the visible future is a little under the
-/// composer's lookahead, otherwise notes pop in at the right edge.
+/// score window `music::window` lays out, otherwise notes pop in at the
+/// right edge.
 const ROLL_PX_PER_SEC: f32 = 240.0;
 /// Where "now" sits: left of centre, so most of the screen is the music
 /// that has not happened yet.
@@ -1815,7 +1815,7 @@ fn animate_pianoroll(
         if cx + w / 2.0 < -660.0 || cx - w / 2.0 > 660.0 {
             continue;
         }
-        let drum = n.voice >= Voice::Perc as u8;
+        let drum = n.voice == role::DRUMS;
         let y = if drum {
             ROLL_DRUM_Y
         } else {
@@ -1871,13 +1871,13 @@ fn animate_pianoroll(
     }
 }
 
-/// Eight voices share the palette's four tints, grouped by role so
+/// The four note roles map onto the palette's four tints, so
 /// related lines read as one part: melody, harmony, low end, percussion.
 fn voice_hue(voice: u8) -> usize {
     match voice {
-        v if v == Voice::Lead as u8 || v == Voice::Counter as u8 => 0,
-        v if v == Voice::Harmony as u8 || v == Voice::Wave as u8 => 1,
-        v if v == Voice::Bass as u8 || v == Voice::Saw as u8 => 2,
+        role::LEAD => 0,
+        role::HARMONY => 1,
+        role::BASS => 2,
         _ => 3,
     }
 }

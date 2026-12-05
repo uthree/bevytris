@@ -13,8 +13,7 @@ A guideline-flavored Tetris clone written in Rust with [Bevy Engine](https://bev
   rule but stops at the top of the curve, and arriving there switches the
   backdrop and hands the run a faster piece of music to finish in. Every line
   ever cleared adds to a lifetime total, and the ZEN level it feeds only goes
-  up. Its music is the slowest the composer writes, and it brightens or clouds
-  over with the height of your stack rather than warning you about it.
+  up.
 - **VS CPU mode** — a 30-stage ladder of computer opponents with distinct
   personalities (Balanced / Rusher / Thinker / Spinner), human-like blunder
   rates that fade out as stages climb, garbage attack & cancellation rules
@@ -76,22 +75,13 @@ A guideline-flavored Tetris clone written in Rust with [Bevy Engine](https://bev
   audio-reactive visualizer, plants, a Sierpinski carpet, a pixel sunset,
   Conway's Life, and a live piano roll of the music) that all pulse with the
   game's own soundscape — one scene, freshly tinted, per match
-- **Generated music** — there are no music files. A nine-voice NES-style
-  synthesizer and an algorithmic composer write the BGM as you play: calm
-  and bright in solo modes, fast and minor in versus, slow and open in
-  zen — until zen tops out its gravity ramp and the same bright harmony
-  comes back at twice the tempo — and thickening as the stack climbs. Every piece also rolls the
-  instrument that sings the melody — pluck, soft, sustain, piano, guitar,
-  marimba or brass — so two pieces on the same preset do not arrive with
-  the same voice on top. See [`crates/chiptune`](crates/chiptune)
-- **Hard bass** — where a beat is the point, a piece can roll a groove
-  built on one instead: a saturated sub kick on every beat with the whole
-  mix ducking out of its way, the bass answering on the offbeats with a
-  sawtooth donk an octave up, chord stabs between them, and release-cut
-  piano scattered over the sixteenths. Those pieces usually take the
-  `IVM7 III7 vi I7` changes J-pop calls the 丸サ (maru-sa) progression,
-  whose two secondary dominants are the only chords here that borrow from
-  outside the key.
+- **Original soundtrack** — twelve pieces written for the game, two per
+  kind of scene, one of which is picked at random each time: rock and
+  electronic battle themes for versus, lo-fi and bossa loops for solo and
+  sprint, ambient pieces for zen (and pulsing ones once its gravity tops
+  out), city-pop and chiptune themes for the menus, and brass fanfares for
+  the results. Each loops seamlessly; the MUSIC room plays any of them with the
+  piano roll of its score filling the screen. See [docs/music.md](docs/music.md)
 - **Audio** — CC0 8-bit sound effects by Juhani Junkala; combo chimes climb
   a pentatonic scale as the combo counter grows
 
@@ -162,34 +152,10 @@ Settings are stored as RON at the platform config directory, e.g.
   Dellacherie-style evaluation extended with attack and T-spin terms).
   Fully unit-tested; `cargo run -p bevytris-core --example selfplay
   --release` benchmarks the AI ladder headlessly.
-- `crates/chiptune` — the music engine, also engine-independent: a
-  nine-voice synthesizer (three PolyBLEP pulses, a VRC6-style sawtooth, a
-  32-step wavetable, the 15-bit LFSR noise twice over, a channel of
-  samples synthesized at startup, the NES's own nonlinear mixer, stereo
-  panning, and a kick-triggered sidechain for the pieces that pump) plus
-  an algorithmic composer. The whole thing is one object:
-  hand `Director` the gameplay parameters, ask it for samples.
-  `cargo run -p bevytris-chiptune --release --example render --
-  --profile vs --seed 42 --secs 60 --ramp` writes a WAV without launching
-  the game, running exactly the code the game runs.
-  `--lead piano|guitar|marimba|brass|...` and `--smooth 0..1` audition the
-  melody instrument and how stepwise the line is; both are also rows in
-  the in-game MUSIC room, as is `--groove normal|hard`.
-  `--chords strum|held` auditions how the chord blocks play their chord.
-
-### Reproducing a piece of music
-
-Every session's music comes from one seed, printed in the log at startup
-and shown in the corner toast (`♪ A minor · 6/8 · 148 BPM · #c0ffee`).
-Set `BEVYTRIS_MUSIC_SEED=0xc0ffee` to replay it note for note, or pass
-the same value to `--seed` to render it offline. `BEVYTRIS_MUSIC_DEBUG=1`
-puts a live readout on screen — profile, bar, key, mode, meter, kit,
-which layers are audible, playhead, intensity — and logs every change of
-piece.
 - `src/` — the Bevy app: rendering, input (DAS/ARR), menus, settings
   persistence, particles/shake/banner effects, audio playback (CC0 sample
-  banks, with runtime pitch-shifting for combo chimes) and the streaming
-  bridge that feeds generated PCM to `bevy_audio`.
+  banks, with runtime pitch-shifting for combo chimes) and the looping
+  music player.
 
 ## Credits & licenses
 
@@ -202,8 +168,8 @@ See [assets/CREDITS.md](assets/CREDITS.md) for full details.
   synthesized with [VOICEVOX](https://voicevox.hiroshiba.jp/) and each pack
   credits the voice it borrowed in its own `metadata.json`, which the picker
   shows on screen. See [assets/CREDITS.md](assets/CREDITS.md).
-- **Music**: none shipped — the BGM is generated at runtime by this
-  repository's own [`crates/chiptune`](crates/chiptune).
+- **Music** (`assets/music/`): original pieces composed for this project
+  with Auris Studio, under the repository's licence.
 - **Sound effects**: ["512 Sound Effects (8-bit style)"](https://opengameart.org/content/512-sound-effects-8-bit-style)
   by **Juhani Junkala** (SubspaceAudio) — **CC0**. Trimmed and normalized.
 - **Jingles** (tetris / T-spin / perfect clear phrases):

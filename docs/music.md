@@ -1,0 +1,76 @@
+# Music
+
+The game ships twelve pieces, two for each kind of scene. Each is an Ogg
+Vorbis file in `assets/music/` with a JSON sidecar beside it.
+
+| File | Plays in | Title | Style |
+| --- | --- | --- | --- |
+| `title` | title screen and menus | Morning Stack | city pop, D major, 104 BPM, 16-bar loop |
+| `title_b` | title screen and menus | Pocket Arcade | chiptune, C major, 132 BPM, 16-bar loop |
+| `solo` | single play and sprint | Quiet Columns | lo-fi hip-hop, F major, 80 BPM, swung, 24-bar loop |
+| `solo_b` | single play and sprint | Window Seat | bossa nova, G major, 124 BPM, 32-bar loop |
+| `zen` | zen | Still Water | ambient, Eb major, 64 BPM, 32-bar loop |
+| `zen_b` | zen | Paper Lanterns | ambient (strings, harp, whistle), A major, 60 BPM, 32-bar loop |
+| `zen_peak` | zen once gravity tops out | Weightless | ambient with a soft pulse, Db major, 92 BPM, 24-bar loop |
+| `zen_peak_b` | zen once gravity tops out | Orbit | music box over a pluck arpeggio, E major, 100 BPM, 24-bar loop |
+| `versus` | every match against an opponent | Overdrive Duel | rock, E minor, 168 BPM, 36-bar loop |
+| `versus_b` | every match against an opponent | Red Zone | electronic, D minor, 150 BPM, 32-bar loop |
+| `result` | the result screen | Afterglow | two-bar brass fanfare, then an 8-bar loop in Bb major |
+| `result_b` | the result screen | Encore | two-bar fanfare, then an 8-bar swing loop in F major |
+
+## Playback
+
+Each time the game enters a scene it picks one of that scene's two pieces
+at random. Staying in the scene keeps the piece: a restart, or moving
+between menus, does not reshuffle. The listening room (MUSIC) lists all
+twelve and plays the one chosen there.
+
+`src/music.rs` decodes every file on its own thread at startup and plays
+them through one endless stream. The stream jumps from the loop end back
+to the loop start, so the result fanfare plays once and the rest loops.
+A change of piece starts the new one at once and fades the old one out
+under it over 0.8 s.
+
+The sidecar holds the title, tempo, key, the loop region in frames, and the
+notes of the score (`[start_s, end_s, midi, role, velocity]`). The piano
+roll in the backdrop draws those notes on the stream's clock, repeating the
+loop as often as it has played. Doubled parts (the second rhythm guitar and
+the supersaw under the versus chorus) are left out of the sidecar.
+
+`BEVYTRIS_MUSIC_DEBUG=1` shows which piece is playing, where in the file
+the playhead is, and the loop region.
+
+## Rebuilding the pieces
+
+The scores are Python files in `scripts/music/`, one per piece. Every
+melody, bass line, voicing and drum pattern is written out by hand in them;
+`lib.py` only serializes the notes, sets up the sounds, effects and mix, and
+saves an Auris Studio project. Building needs Auris Studio's `auris` and
+`auris-mcp` executables (set `AURIS` and `AURIS_MCP` if they are not on
+`PATH`) and `ffmpeg` with libvorbis.
+
+```sh
+cd scripts/music
+python versus.py /tmp/bevytris-music      # likewise every other score file
+python export.py /tmp/bevytris-music ../../assets/music
+```
+
+`export.py` renders each project's loop region as a warmed cycle (the first
+sample already carries the previous pass's reverb tail, so the loop has no
+seam), joins the result fanfare in front of its loop with a 10 ms
+crossfade, encodes Vorbis at quality 4 and writes the sidecar. It checks
+that the rendered length matches the loop region exactly.
+
+The projects are left in the output folder (`<name>/<name>.auris`) and can
+be opened in Auris Studio for editing; rebuild from the scripts so the
+scores stay the source of truth.
+
+## Loudness
+
+Each piece is mastered for its scene rather than to one level. Measured on
+the shipped Ogg files (integrated loudness, sample peak): versus -14.8 LUFS /
+-1.7 dBFS, versus_b -14.7 / -1.7, result -15.4 / -1.0, result_b -15.9 /
+-3.1, title -16.4 / -0.7, title_b -15.9 / -1.2, solo -17.6 / -0.8, solo_b
+-16.6 / -3.0, zen peak -17.7 / -2.1, zen_peak_b -17.3 / -1.3, zen -18.3 /
+-3.7, zen_b -18.3 / -5.2. The renders are limited to -1 dBTP;
+Vorbis encoding lets a few peaks rise by up to 0.3 dB.

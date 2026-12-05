@@ -34,10 +34,10 @@
 
 ## Music
 
-**None shipped.** The game has no music files at all. Every note of BGM is
-generated while you play by `crates/chiptune` — an original four-voice
-NES-style synthesizer and algorithmic composer written for this project,
-covered by the repository's own license.
+The twelve pieces in `assets/music/` were composed for this project and
+rendered with Auris Studio from the scores in `scripts/music/`. They are
+covered by the repository's own license. (From 0.4.0 to 0.7.0 the BGM was
+generated at runtime by an algorithmic composer instead.)
 
 (Earlier releases used CC0 tracks by **Juhani Junkala** (SubspaceAudio) and
 **SketchyLogic** from OpenGameArt. Those files were removed in 0.4.0; the
