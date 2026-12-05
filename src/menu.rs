@@ -57,8 +57,6 @@ enum MenuAction {
     CustomMessiness,
     CustomHold,
     CustomPreviews,
-    /// Every piece may spin, not just T.
-    CustomAllSpin,
     /// Back-to-back pays more the longer the chain runs.
     CustomB2b,
     /// Play as this character (index into the roster).
@@ -1228,7 +1226,6 @@ fn setup_custom(mut commands: Commands, mut cursor: ResMut<MenuCursor>, locale: 
                         MenuAction::CustomZone,
                         MenuAction::CustomMargin,
                         MenuAction::CustomSpeed,
-                        MenuAction::CustomAllSpin,
                         MenuAction::CustomB2b,
                         MenuAction::CustomHold,
                         MenuAction::CustomPreviews,
@@ -1767,11 +1764,6 @@ fn settings_label(
             s.cm_hold,
             if settings.custom.hold { "ON" } else { "OFF" }
         ),
-        MenuAction::CustomAllSpin => format!(
-            "{:<12} {}",
-            s.cm_all_spin,
-            if settings.custom.all_spin { "ON" } else { "OFF" }
-        ),
         MenuAction::CustomB2b => format!(
             "{:<12} {}",
             s.cm_b2b_chain,
@@ -2225,10 +2217,6 @@ fn run_menu_action(
                 s.custom.hold = !s.custom.hold;
                 true
             }
-            MenuAction::CustomAllSpin => {
-                s.custom.all_spin = !s.custom.all_spin;
-                true
-            }
             MenuAction::CustomB2b => {
                 s.custom.b2b_chain = !s.custom.b2b_chain;
                 true
@@ -2323,11 +2311,6 @@ fn run_menu_action(
         }
         MenuAction::CustomHold => {
             p.settings.custom.hold = !p.settings.custom.hold;
-            save_settings(&p.settings);
-            sfx.write(PlaySfx::quiet(Sfx::MenuMove));
-        }
-        MenuAction::CustomAllSpin => {
-            p.settings.custom.all_spin = !p.settings.custom.all_spin;
             save_settings(&p.settings);
             sfx.write(PlaySfx::quiet(Sfx::MenuMove));
         }

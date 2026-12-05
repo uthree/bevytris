@@ -12,7 +12,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
 use super::board::{ActivePiece, BOARD_HEIGHT, BOARD_WIDTH, Board, VISIBLE_HEIGHT};
-use super::game::{ClearKind, DEADLY_COLS, SpinRule, attack_for, spin_kind};
+use super::game::{ClearKind, DEADLY_COLS, attack_for, t_spin_kind};
 use super::piece::{PieceKind, Rot};
 use super::srs::kicks;
 
@@ -235,15 +235,9 @@ fn state_index(p: &ActivePiece, spin: bool) -> Option<usize> {
 /// path to each: BFS over (rotation, x, y) with moves, SRS rotations and
 /// sonic drops. Because a rotation is a distinct final input, spins and
 /// their kicks fall out of the search for free. States are additionally
-/// keyed on "was the last input a rotation" for whichever pieces `rule`
-/// lets spin, so a slot reachable both by sliding and by spinning keeps
-/// the spin variant.
-fn reachable_placements(
-    board: &Board,
-    start: ActivePiece,
-    finesse: bool,
-    rule: SpinRule,
-) -> Vec<Placement> {
+/// keyed on "was the last input a rotation" for T pieces, so a slot
+/// reachable both by sliding and by spinning keeps the spin variant.
+fn reachable_placements(board: &Board, start: ActivePiece, finesse: bool) -> Vec<Placement> {
     if !board.fits(&start) {
         return Vec::new();
     }
@@ -266,15 +260,14 @@ fn reachable_placements(
         if grounded {
             // Candidate placement; dedup by the cells it fills plus the
             // T-spin classification (BFS order keeps the shortest path).
-            let tspin = spin_kind(board, &piece, kick, rule);
+            let tspin = t_spin_kind(board, &piece, kick);
             let mut cells = piece.board_cells();
             cells.sort_unstable();
             let tag = match tspin {
                 None => 0u8,
                 Some(ClearKind::TSpinMini) => 1,
                 Some(ClearKind::TSpin) => 2,
-                Some(ClearKind::Spin) => 3,
-                Some(ClearKind::Normal) => 4,
+                Some(ClearKind::Normal) => 3,
             };
             if seen_final.insert((cells, tag)) {
                 out.push(Placement {
@@ -302,11 +295,7 @@ fn reachable_placements(
             for (i, &(dx, dy)) in kicks(piece.kind, piece.rot, to).iter().enumerate() {
                 let cand = piece.rotated(to).shifted(dx, dy);
                 if board.fits(&cand) {
-                    // Under all-spin every piece can earn something by
-                    // arriving turned, so every piece needs the spin
-                    // variant of the state kept separately.
-                    let spin = rule == SpinRule::AllSpin || piece.kind == PieceKind::T;
-                    if let Some(idx) = state_index(&cand, spin)
+                    if let Some(idx) = state_index(&cand, piece.kind == PieceKind::T)
                         && !visited[idx]
                     {
                         visited[idx] = true;
@@ -388,8 +377,8 @@ struct Sim {
     spawn_blocked: bool,
 }
 
-fn simulate(board: &Board, piece: &ActivePiece, last_kick: Option<usize>, rule: SpinRule) -> Sim {
-    let tspin = spin_kind(board, piece, last_kick, rule);
+fn simulate(board: &Board, piece: &ActivePiece, last_kick: Option<usize>) -> Sim {
+    let tspin = t_spin_kind(board, piece, last_kick);
     let cells = piece.board_cells();
     let min_y = cells.iter().map(|c| c.1).min().unwrap_or(0);
     let max_y = cells.iter().map(|c| c.1).max().unwrap_or(0);
@@ -450,11 +439,6 @@ fn move_reward(sim: &Sim, b2b_chain: u32, combo_prev: i32, profile: &AiProfile) 
         (ClearKind::TSpin, 1) => 8.0,
         (ClearKind::TSpin, 2) => 30.0,
         (ClearKind::TSpin, 3) => 50.0,
-        // Worth chasing for the same reason, but not worth *building*
-        // for the way a T-spin slot is: an all-spin slot is usually
-        // something the stack offered rather than something planned.
-        (ClearKind::Spin, 1) => 6.0,
-        (ClearKind::Spin, n) => 12.0 * n as f32,
         _ => 0.0,
     };
     r + style * profile.tspin_focus
@@ -618,9 +602,8 @@ struct Node {
 /// visible previews. `incoming` is the number of queued garbage rows —
 /// the planner treats them as imminent height and favors clears that
 /// cancel them. `b2b` (the chain length) and `combo` mirror the game
-/// state so future clears are valued with the right bonuses, and `rule`
-/// decides which rotations the CPU may treat as spins. Returns None only
-/// if no placement fits.
+/// state so future clears are valued with the right bonuses. Returns None
+/// only if no placement fits.
 #[allow(clippy::too_many_arguments)]
 pub fn plan(
     board: &Board,
@@ -630,7 +613,6 @@ pub fn plan(
     incoming: u32,
     b2b: u32,
     combo: i32,
-    rule: SpinRule,
     profile: &AiProfile,
     rng: &mut StdRng,
 ) -> Option<Plan> {
@@ -669,11 +651,11 @@ pub fn plan(
     let mut roots: Vec<Plan> = Vec::with_capacity(96);
     let mut nodes: Vec<Node> = Vec::with_capacity(96);
     for (start, use_hold, q_off) in starts {
-        for pl in reachable_placements(board, start, profile.finesse, rule) {
+        for pl in reachable_placements(board, start, profile.finesse) {
             if is_lock_out(&pl.piece) {
                 continue;
             }
-            let sim = simulate(board, &pl.piece, pl.last_kick, rule);
+            let sim = simulate(board, &pl.piece, pl.last_kick);
             let mut reward = move_reward(&sim, b2b, combo, profile);
             if sim.spawn_blocked {
                 reward -= 10_000.0;
@@ -721,11 +703,11 @@ pub fn plan(
             };
             let mut expanded = false;
             if let Some(start) = spawn_state(&node.board, kind) {
-                for pl in reachable_placements(&node.board, start, profile.finesse, rule) {
+                for pl in reachable_placements(&node.board, start, profile.finesse) {
                     if is_lock_out(&pl.piece) {
                         continue;
                     }
-                    let sim = simulate(&node.board, &pl.piece, pl.last_kick, rule);
+                    let sim = simulate(&node.board, &pl.piece, pl.last_kick);
                     let mut reward = move_reward(&sim, node.b2b, node.combo, profile);
                     if sim.spawn_blocked {
                         reward -= 10_000.0;
@@ -875,19 +857,7 @@ mod tests {
         let mut reference: Option<Vec<Step>> = None;
         for seed in 0..8 {
             let mut rng = StdRng::seed_from_u64(seed);
-            let p = plan(
-                &board,
-                start,
-                None,
-                &[],
-                0,
-                0,
-                -1,
-                SpinRule::TOnly,
-                &profile,
-                &mut rng,
-            )
-            .unwrap();
+            let p = plan(&board, start, None, &[], 0, 0, -1, &profile, &mut rng).unwrap();
             match &reference {
                 None => reference = Some(p.steps.clone()),
                 Some(r) => assert_eq!(*r, p.steps, "danger picks must be deterministic"),
@@ -907,7 +877,6 @@ mod tests {
             0,
             0,
             -1,
-            SpinRule::TOnly,
             &AiProfile::normal(),
             &mut rng,
         );
@@ -949,7 +918,6 @@ mod tests {
             0,
             0,
             -1,
-            SpinRule::TOnly,
             &exact_profile(0.0),
             &mut rng,
         )
@@ -977,7 +945,6 @@ mod tests {
             0,
             0,
             -1,
-            SpinRule::TOnly,
             &exact_profile(1.0),
             &mut rng,
         )
@@ -1006,7 +973,6 @@ mod tests {
             0,
             0,
             -1,
-            SpinRule::TOnly,
             &AiProfile::normal(),
             &mut rng,
         )
@@ -1057,7 +1023,6 @@ mod tests {
             0,
             0,
             -1,
-            SpinRule::TOnly,
             &profile,
             &mut rng,
         )
@@ -1087,11 +1052,11 @@ mod tests {
                 .any(|p| p.piece.board_cells().iter().any(|&(x, y)| x == 0 && y < 2))
         };
         assert!(
-            covers(&reachable_placements(&board, start, true, SpinRule::TOnly)),
+            covers(&reachable_placements(&board, start, true)),
             "finesse movegen must tuck under the roof"
         );
         assert!(
-            !covers(&reachable_placements(&board, start, false, SpinRule::TOnly)),
+            !covers(&reachable_placements(&board, start, false)),
             "drop-only movegen cannot reach under the roof"
         );
     }
