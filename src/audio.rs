@@ -1,11 +1,10 @@
-//! Audio: sound effects come from Juhani Junkala's CC0 "512 Sound Effects
-//! (8-bit style)" collection (assets/sfx, peak-normalized; see
-//! assets/CREDITS.md). Combo sounds are one coin sample pitched up a
+//! Audio: sound effects were written as short scores for this game and
+//! rendered with Auris Studio (`scripts/music/sfx.py`; assets/sfx,
+//! peak-normalized). Combo sounds are one kalimba note pitched up a
 //! pentatonic step per combo.
 //!
-//! There are no music files. The BGM is generated at runtime — see
-//! `src/music.rs` and `crates/chiptune`. What lives here is the half of
-//! the plumbing the two share: the [`Bgm`] marker, the volume slider, the
+//! The BGM lives in `src/music.rs`. What lives here is the half of the
+//! plumbing the two share: the [`Bgm`] marker, the volume slider, the
 //! zone duck, pause/resume and the corner "now playing" toast, all of
 //! which are sink-level and source-agnostic.
 
@@ -27,7 +26,7 @@ pub enum Sfx {
     Lock,
     Hold,
     HoldFail,
-    /// Clear(4) is the TETRIS arpeggio; 1-3 play its first bell alone.
+    /// Clear(4) is the TETRIS arpeggio; 1-3 play a single bell.
     Clear(u32),
     /// Sparkle for spins that clear no lines.
     TSpin,
@@ -36,10 +35,10 @@ pub enum Sfx {
     PerfectClear,
     /// The zone gauge just filled: a bright two-note bell chime.
     ZoneReady,
-    /// Zone activation: a deep descending sub-bass boom.
+    /// Zone activation: a deep boom of timpani and sub bass.
     ZoneBoom,
     B2b,
-    /// Coin chime pitched up a pentatonic step per combo count.
+    /// Kalimba note pitched up a pentatonic step per combo count.
     Combo(u32),
     LevelUp,
     GarbageWarn,
@@ -70,8 +69,8 @@ pub struct SfxBank {
     lock: Handle<AudioSource>,
     hold: Handle<AudioSource>,
     hold_fail: Handle<AudioSource>,
-    /// The tetris arpeggio's first bell note isolated, shared by all 1-3
-    /// line clears — a modest single ding in the same voice as the fanfare.
+    /// One bell note, shared by all 1-3 line clears: a modest ding in the
+    /// same voice as the tetris arpeggio.
     clear_note: Handle<AudioSource>,
     tetris: Handle<AudioSource>,
     tspin: Handle<AudioSource>,
@@ -102,42 +101,42 @@ impl SfxBank {
     }
 
     /// Handle, base gain and playback speed for one effect. The samples on
-    /// disk are peak-normalized, so base gains re-balance them (movement
-    /// ticks stay subtle, rewards hit hard); speed != 1.0 pitch-shifts.
+    /// disk are peak-normalized, so base gains re-balance them; speed !=
+    /// 1.0 pitch-shifts. The gains put the start of each sound at one of
+    /// four levels: movement ticks lowest, then small confirmations, then
+    /// impacts and counts, then rewards and match events. Phrases whose
+    /// start is soft (the perfect clear, the win) stop at 1.0 so they
+    /// cannot clip.
     fn params(&self, sfx: Sfx) -> (Handle<AudioSource>, f32, f32) {
         match sfx {
-            // Action sounds are noise-based and sit well below the melodic
-            // reward sounds — the loudness contrast is intentional.
-            Sfx::Move => (self.move_tick.clone(), 0.4, 1.0),
-            Sfx::Rotate => (self.rotate.clone(), 0.42, 1.0),
-            Sfx::RotateFail => (self.rotate_fail.clone(), 0.45, 1.0),
-            Sfx::SoftDropTick => (self.soft_drop.clone(), 0.28, 1.0),
-            Sfx::HardDrop => (self.hard_drop.clone(), 0.55, 1.0),
-            Sfx::Lock => (self.lock.clone(), 0.5, 1.0),
-            Sfx::Hold => (self.hold.clone(), 0.5, 1.0),
-            Sfx::HoldFail => (self.hold_fail.clone(), 0.5, 1.0),
+            Sfx::Move => (self.move_tick.clone(), 0.6, 1.0),
+            Sfx::Rotate => (self.rotate.clone(), 0.7, 1.0),
+            Sfx::RotateFail => (self.rotate_fail.clone(), 0.85, 1.0),
+            Sfx::SoftDropTick => (self.soft_drop.clone(), 0.25, 1.0),
+            Sfx::HardDrop => (self.hard_drop.clone(), 0.85, 1.0),
+            Sfx::Lock => (self.lock.clone(), 0.8, 1.0),
+            Sfx::Hold => (self.hold.clone(), 0.4, 1.0),
+            Sfx::HoldFail => (self.hold_fail.clone(), 0.65, 1.0),
             Sfx::Clear(n) => match n.clamp(1, 4) {
-                // 1-3 share the fanfare's single opening bell; the count
-                // is already told by score/combo cues.
-                1..=3 => (self.clear_note.clone(), 0.9, 1.0),
+                // 1-3 share one bell; the count is already told by
+                // score/combo cues.
+                1..=3 => (self.clear_note.clone(), 0.35, 1.0),
                 _ => (self.tetris.clone(), 1.0, 1.0),
             },
-            Sfx::TSpin => (self.tspin.clone(), 0.9, 1.0),
-            Sfx::TSpinClear => (self.tspin_clear.clone(), 1.0, 1.0),
+            Sfx::TSpin => (self.tspin.clone(), 0.85, 1.0),
+            Sfx::TSpinClear => (self.tspin_clear.clone(), 0.65, 1.0),
             Sfx::PerfectClear => (self.perfect.clone(), 1.0, 1.0),
-            Sfx::ZoneReady => (self.zone_ready.clone(), 0.95, 1.0),
-            // The boom is synthesized dense (rms -8 dB), so it sits a bit
-            // lower to leave room for the rest of the mix.
-            Sfx::ZoneBoom => (self.zone_boom.clone(), 0.85, 1.0),
-            Sfx::B2b => (self.b2b.clone(), 0.6, 1.0),
+            Sfx::ZoneReady => (self.zone_ready.clone(), 0.65, 1.0),
+            Sfx::ZoneBoom => (self.zone_boom.clone(), 1.0, 1.0),
+            Sfx::B2b => (self.b2b.clone(), 0.75, 1.0),
             Sfx::Combo(n) => {
                 let i = (n.max(1) as usize - 1).min(COMBO_SEMITONES.len() - 1);
                 let speed = 2f32.powf(COMBO_SEMITONES[i] / 12.0);
-                let gain = (0.85 + 0.05 * n as f32).min(1.2);
+                let gain = (0.32 + 0.02 * n as f32).min(0.45);
                 (self.combo.clone(), gain, speed)
             }
-            Sfx::LevelUp => (self.level_up.clone(), 0.9, 1.0),
-            Sfx::GarbageWarn => (self.garbage_warn.clone(), 0.7, 1.0),
+            Sfx::LevelUp => (self.level_up.clone(), 0.7, 1.0),
+            Sfx::GarbageWarn => (self.garbage_warn.clone(), 1.0, 1.0),
             Sfx::GarbageRise(rows) => {
                 // 1 row: a light thump. 8 rows: a loud, pitched-down slam.
                 let r = rows.clamp(1, 8) as f32;
@@ -145,20 +144,21 @@ impl SfxBank {
                 let speed = (1.12 - 0.06 * r).max(0.62);
                 (self.garbage_rise.clone(), gain, speed)
             }
-            Sfx::Countdown => (self.countdown.clone(), 0.7, 1.0),
-            Sfx::Go => (self.go.clone(), 0.9, 1.0),
-            Sfx::GameOver => (self.game_over.clone(), 0.9, 1.0),
-            Sfx::Defeat => (self.defeat.clone(), 1.0, 1.0),
+            Sfx::Countdown => (self.countdown.clone(), 0.35, 1.0),
+            Sfx::Go => (self.go.clone(), 0.85, 1.0),
+            Sfx::GameOver => (self.game_over.clone(), 0.65, 1.0),
+            Sfx::Defeat => (self.defeat.clone(), 0.85, 1.0),
             Sfx::Win => (self.win.clone(), 1.0, 1.0),
-            Sfx::MenuMove => (self.menu_move.clone(), 0.4, 1.0),
-            Sfx::MenuSelect => (self.menu_select.clone(), 0.7, 1.0),
-            Sfx::MenuBack => (self.menu_back.clone(), 0.5, 1.0),
+            Sfx::MenuMove => (self.menu_move.clone(), 0.55, 1.0),
+            Sfx::MenuSelect => (self.menu_select.clone(), 0.3, 1.0),
+            Sfx::MenuBack => (self.menu_back.clone(), 0.3, 1.0),
         }
     }
 }
 
 /// Maps each dry sample to its lowpassed twin in assets/sfx/muffled
-/// (pre-rendered offline: 2x biquad LP at 750 Hz + soft limiter). While
+/// (made offline by `scripts/music/sfx_export.py`: 2x LP at 750 Hz + a
+/// soft limiter). While
 /// the player's zone runs, every effect plays the muffled variant.
 #[derive(Resource)]
 pub struct MuffledSfx(HashMap<AssetId<AudioSource>, Handle<AudioSource>>);

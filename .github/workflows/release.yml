@@ -127,29 +127,13 @@ jobs:
             - Gamepad support, DAS/ARR/SDF tuning, VSync & fullscreen (F11)
             - English / Japanese UI, auto-detected from the OS (switchable in settings)
             - HDR bloom, particles, shockwaves, board inertia, Misaki pixel font
-            - Chord blocks: the melody rests and all three pulse channels hold one
-              voicing between them, held or strummed string-by-string. Solo and zen
-              build their pieces around these; versus visits them twice
-            - Seven melody instruments — pluck, soft, sustain, piano, guitar, marimba,
-              brass — one rolled per piece, so two pieces on a preset do not arrive
-              with the same voice on the tune
-            - No music files. A nine-voice NES-style synthesizer and an algorithmic
-              composer write the BGM live: bright and unhurried in solo, fast and minor
-              in versus, with the mode darkening and the drums thickening as the stack
-              climbs. Every piece rolls its own key, tempo, time signature (4/4, and
-              sometimes 3/4 or 6/8) and drum kit, ends with a final chorus a whole tone
-              up, and comes home through an outro so it loops
-            - Where a beat is the point, a piece can roll a hard-bass groove instead: a
-              saturated sub kick on every beat with the whole mix ducking out of its way,
-              the bass answering on the offbeats under a sawtooth donk, chord stabs
-              between them, and release-cut piano scattered over the sixteenths. Those
-              pieces usually take the IVM7-III7-vi-I7 changes J-pop calls the maru-sa
-              progression, whose two secondary dominants are the only chords here that
-              borrow from outside the key
-            - MUSIC room: pick a seed, a preset and a groove and listen, with the piano
-              roll filling the screen. Set BEVYTRIS_MUSIC_SEED to replay a session note
-              for note
-            - SFX from CC0 samples plus procedurally synthesized bells and booms
+            - Original soundtrack: seventeen pieces, two to four per scene, picked at random
+              each time (rock, electronic and orchestral battle themes, lo-fi, bossa and
+              neo-soul for solo, ambient
+              pieces for zen, quiet ambient menu themes, results fanfares), each
+              looping seamlessly
+            - MUSIC room: play any piece with the piano roll of its score filling the screen
+            - New sound effects made in the soundtrack's palette (mallet clicks, vibraphone bells, kalimba)
 
             Full third-party credits in `assets/CREDITS.md`. The character voices are
             VOICEVOX and carry their own attribution terms — see that file before

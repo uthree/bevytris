@@ -1,47 +1,23 @@
 # Third-party asset credits
 
-## Sound effects (`assets/sfx/`)
-
-**"The Essential Retro Video Game Sound Effects Collection [512 sounds]"**
-(a.k.a. "512 Sound Effects (8-bit style)") by **Juhani Junkala** (SubspaceAudio)
-
-- Source: https://opengameart.org/content/512-sound-effects-8-bit-style
-- License: **CC0 1.0** (public domain dedication), as stated on the source page.
-- Files: all `assets/sfx/*.wav` (27 sounds, renamed after their in-game role;
-  e.g. `hard_drop.wav` is the pack's `sfx_exp_shortest_hard2.wav`).
-- Modifications: mixed down to mono where needed, trailing silence trimmed,
-  peak-normalized to -1 dBFS, re-encoded as 16-bit PCM WAV. The movement and
-  drop sounds (`move.wav`, `soft_drop.wav`, `hard_drop.wav`) are steeply
-  high-passed (2.5-3 kHz) to sit light in the mix. The combo chime
-  (`combo.wav`, from `sfx_coin_single3.wav`) is additionally pitch-shifted
-  at runtime as combos climb. `assets/sfx/muffled/*.wav` are lowpassed
-  (2x biquad at 750 Hz, soft-limited) copies of every sound, played while
-  the zone super move stops time.
-- Although CC0 requires no attribution, we credit the author with pleasure.
-
-**"Impact Sounds"** by **Kenney** (kenney.nl)
-
-- Source: https://kenney.nl/assets/impact-sounds
-- License: **CC0 1.0** (public domain dedication).
-- Files (all derived from `impactBell_heavy_002.ogg`): `phrase_tetris.wav`
-  and `phrase_tspin.wav` (rising major-chord arpeggios mixed from
-  pitch-shifted copies of the tuned bell hit), `clear_note.wav` (the
-  tetris arpeggio's first bell note isolated — its real attack extended
-  with a partial-resynthesis ring-out), `phrase_perfect.wav` (two-octave
-  rising bell arpeggio into a high chord over a sub-octave bell, mixed
-  from pitch-shifted copies of that same note), and `zone_ready.wav`
-  (two-note rising chime — octave, then octave+5th — from the same bell).
-
 ## Music
 
-**None shipped.** The game has no music files at all. Every note of BGM is
-generated while you play by `crates/chiptune` — an original four-voice
-NES-style synthesizer and algorithmic composer written for this project,
-covered by the repository's own license.
+The seventeen pieces in `assets/music/` were composed for this project and
+rendered with Auris Studio from the scores in `scripts/music/`. They are
+covered by the repository's own license. (From 0.4.0 to 0.7.0 the BGM was
+generated at runtime by an algorithmic composer instead.)
 
-(Earlier releases used CC0 tracks by **Juhani Junkala** (SubspaceAudio) and
-**SketchyLogic** from OpenGameArt. Those files were removed in 0.4.0; the
-sound effects below are unaffected.)
+## Sound effects (`assets/sfx/`)
+
+The sound effects were made for this project the same way: written as
+short scores in `scripts/music/sfx.py`, rendered with Auris Studio and cut
+by `scripts/music/sfx_export.py`. They are covered by the repository's own
+license. `assets/sfx/muffled/*.wav` are low-passed copies played while the
+zone super move stops time.
+
+(Earlier releases used CC0 music by **Juhani Junkala** (SubspaceAudio) and
+**SketchyLogic** from OpenGameArt, removed in 0.4.0, and CC0 sound effects
+by **Juhani Junkala** and **Kenney**, replaced after 0.7.0.)
 
 ## Images (`assets/images/`)
 
