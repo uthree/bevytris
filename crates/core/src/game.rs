@@ -78,25 +78,6 @@ pub enum ClearKind {
     Normal,
     TSpin,
     TSpinMini,
-    /// A piece other than T that rotated into a slot it cannot get out
-    /// of. Only exists under [`SpinRule::AllSpin`]; pays like a T-spin,
-    /// because setting one up costs the same kind of planning.
-    Spin,
-}
-
-/// Which rotations into a slot count as a spin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SpinRule {
-    /// The guideline rule: T pieces only, judged by the three-corner
-    /// test. Everything else that rotates into a gap is just a tuck.
-    #[default]
-    TOnly,
-    /// Every piece may spin. A lock straight out of a rotation counts
-    /// when the piece is *immobile* where it landed — the test modern
-    /// versus games settled on, because it needs no per-piece corner
-    /// tables and it cannot be earned by accident: if the piece could
-    /// have been slid or dropped into the slot, it is not a spin.
-    AllSpin,
 }
 
 /// Everything the frontend needs to celebrate a line clear.
@@ -104,8 +85,6 @@ pub enum SpinRule {
 pub struct LineClear {
     pub lines: u32,
     pub kind: ClearKind,
-    /// The piece that made the clear — what a spin is named after.
-    pub piece: PieceKind,
     /// True when this clear extended a back-to-back chain.
     pub b2b: bool,
     /// How long the chain was *before* this clear, which is the level its
@@ -144,11 +123,9 @@ pub enum GameEvent {
     HardDrop {
         distance: i8,
     },
-    /// A piece locked as a spin without clearing any lines.
+    /// A T-spin without a line clear.
     SpinNoLines {
-        /// What spun — a spin is named after its piece.
-        piece: PieceKind,
-        /// T-spin mini. Only the T piece has a lesser spin.
+        /// Whether the T-spin was a mini.
         mini: bool,
     },
     Locked {
@@ -197,8 +174,7 @@ pub enum GameEvent {
 pub struct Stats {
     pub pieces: u32,
     pub tetrises: u32,
-    /// Full spins: T-spins always, and every other piece's spins where
-    /// [`SpinRule::AllSpin`] is in force. The grade counts them together
+    /// Full T-spins.
     /// because they are worth the same and cost the same to build.
     pub tspins: u32,
     pub max_combo: u32,
@@ -237,8 +213,6 @@ pub struct Game {
     /// False pins the back-to-back bonus at the flat +1 the guideline
     /// gives, however long the chain gets.
     pub b2b_escalation: bool,
-    /// Which rotations into a slot count as a spin.
-    pub spin_rule: SpinRule,
 
     gravity_acc: f32,
     lock_timer: f32,
@@ -314,7 +288,6 @@ impl Game {
             combo: -1,
             b2b_chain: 0,
             b2b_escalation: true,
-            spin_rule: SpinRule::TOnly,
             gravity_acc: 0.0,
             lock_timer: 0.0,
             lock_resets: 0,
@@ -747,18 +720,9 @@ impl Game {
         self.events.push(GameEvent::TopOut);
     }
 
-    fn detect_tspin(&self) -> Option<ClearKind> {
-        spin_kind(
-            &self.board,
-            &self.active,
-            self.last_rotation_kick,
-            self.spin_rule,
-        )
-    }
-
     fn lock_active(&mut self) {
         let piece = self.active;
-        let tspin = self.detect_tspin();
+        let tspin = t_spin_kind(&self.board, &piece, self.last_rotation_kick);
         self.board.lock(&piece);
         self.stats.pieces += 1;
         self.events.push(GameEvent::Locked { piece });
@@ -818,7 +782,7 @@ impl Game {
             let lines = rows.len() as u32;
 
             if lines > 0 {
-                self.apply_clear(lines, rows, piece.kind, tspin, garbage_rows_cleared);
+                self.apply_clear(lines, rows, tspin, garbage_rows_cleared);
             } else {
                 if let Some(kind) = tspin {
                     let mini = kind == ClearKind::TSpinMini;
@@ -827,10 +791,7 @@ impl Game {
                     if !mini {
                         self.stats.tspins += 1;
                     }
-                    self.events.push(GameEvent::SpinNoLines {
-                        piece: piece.kind,
-                        mini,
-                    });
+                    self.events.push(GameEvent::SpinNoLines { mini });
                 }
                 self.combo = -1;
                 self.rise_garbage();
@@ -849,7 +810,6 @@ impl Game {
         &mut self,
         lines: u32,
         rows: Vec<i8>,
-        piece: PieceKind,
         tspin: Option<ClearKind>,
         garbage_rows_cleared: u32,
     ) {
@@ -867,7 +827,7 @@ impl Game {
         if lines == 4 {
             self.stats.tetrises += 1;
         }
-        if matches!(kind, ClearKind::TSpin | ClearKind::Spin) {
+        if kind == ClearKind::TSpin {
             self.stats.tspins += 1;
         }
 
@@ -882,13 +842,6 @@ impl Game {
             (ClearKind::TSpin, 1) => 800,
             (ClearKind::TSpin, 2) => 1200,
             (ClearKind::TSpin, 3) => 1600,
-            // A spin by anything else is worth what a T-spin is worth,
-            // and the four-line one — which only an I piece can make —
-            // is worth rather more than a tetris.
-            (ClearKind::Spin, 1) => 800,
-            (ClearKind::Spin, 2) => 1200,
-            (ClearKind::Spin, 3) => 1600,
-            (ClearKind::Spin, 4) => 2000,
             _ => 0,
         };
         let mut gained = base * self.level as u64;
@@ -956,7 +909,6 @@ impl Game {
         self.events.push(GameEvent::Cleared(LineClear {
             lines,
             kind,
-            piece,
             b2b,
             b2b_chain: chain,
             combo,
@@ -1108,14 +1060,6 @@ pub fn attack_for(kind: ClearKind, lines: u32, b2b: u32, combo: u32, perfect_cle
         (ClearKind::TSpin, 1) => 2,
         (ClearKind::TSpin, 2) => 4,
         (ClearKind::TSpin, 3) => 6,
-        // Any other piece's spin pays what a T-spin pays. The four-line
-        // one belongs to the I piece alone and is the hardest placement
-        // this rule set allows, so it out-pays a tetris the way a T-spin
-        // double out-pays a double.
-        (ClearKind::Spin, 1) => 2,
-        (ClearKind::Spin, 2) => 4,
-        (ClearKind::Spin, 3) => 6,
-        (ClearKind::Spin, 4) => 8,
         _ => 0,
     };
     attack += b2b_bonus(b2b);
@@ -1125,38 +1069,6 @@ pub fn attack_for(kind: ClearKind, lines: u32, b2b: u32, combo: u32, perfect_cle
         attack += 10;
     }
     attack
-}
-
-/// Classify a piece about to lock on `board` under `rule`. T pieces are
-/// judged by the corner test whatever the rule says; everything else only
-/// counts under [`SpinRule::AllSpin`], and only when it is immobile.
-///
-/// Shared by the game and the AI planner, so the CPU sees exactly the
-/// spins the player does.
-pub fn spin_kind(
-    board: &Board,
-    piece: &ActivePiece,
-    last_kick: Option<usize>,
-    rule: SpinRule,
-) -> Option<ClearKind> {
-    if let Some(kind) = t_spin_kind(board, piece, last_kick) {
-        return Some(kind);
-    }
-    if rule != SpinRule::AllSpin || piece.kind == PieceKind::T {
-        return None;
-    }
-    // Same precondition as a T-spin: the lock has to follow a rotation.
-    last_kick?;
-    immobile(board, piece).then_some(ClearKind::Spin)
-}
-
-/// True when `piece` cannot be nudged sideways or lifted out of where it
-/// sits. Down is not tested because this is only ever asked at lock time,
-/// when the piece is resting on the stack by definition.
-fn immobile(board: &Board, piece: &ActivePiece) -> bool {
-    !board.fits(&piece.shifted(-1, 0))
-        && !board.fits(&piece.shifted(1, 0))
-        && !board.fits(&piece.shifted(0, 1))
 }
 
 /// Classify a T piece about to lock on `board` as a T-spin, a mini, or
@@ -1474,15 +1386,15 @@ mod tests {
     }
 
     #[test]
-    fn any_piece_can_spin_where_the_rule_allows_it() {
+    fn a_rotated_s_piece_clears_a_normal_triple() {
         let mut game = Game::new(1, 1);
-        game.spin_rule = SpinRule::AllSpin;
         s_slot(&mut game);
         // Immobile: the walls hold it on both sides and the overhang
         // stops it lifting out.
         assert!(!game.board.fits(&game.active.shifted(-1, 0)));
         assert!(!game.board.fits(&game.active.shifted(1, 0)));
         assert!(!game.board.fits(&game.active.shifted(0, 1)));
+        game.b2b_chain = 1;
         game.last_rotation_kick = Some(0);
         game.hard_drop();
 
@@ -1494,68 +1406,32 @@ mod tests {
                 _ => None,
             })
             .expect("the slot should have cleared three rows");
-        assert_eq!(clear.kind, ClearKind::Spin);
-        assert_eq!(clear.piece, PieceKind::S);
-        assert_eq!(clear.lines, 3);
-        // A T-spin triple's worth, and difficult enough to hold a chain.
-        assert_eq!(clear.attack, 6);
-        assert!(game.b2b_armed());
-        assert_eq!(game.stats.tspins, 1);
-    }
-
-    #[test]
-    fn a_spin_has_to_be_spun_and_has_to_be_allowed() {
-        // Same placement, same slot, no rotation to get there: a triple.
-        let mut game = Game::new(1, 1);
-        game.spin_rule = SpinRule::AllSpin;
-        s_slot(&mut game);
-        game.last_rotation_kick = None;
-        game.hard_drop();
-        let kind = game
-            .events
-            .iter()
-            .find_map(|e| match e {
-                GameEvent::Cleared(c) => Some(c.kind),
-                _ => None,
-            })
-            .expect("cleared");
-        assert_eq!(kind, ClearKind::Normal, "a tuck is not a spin");
-
-        // And under the guideline rule the rotation buys nothing either.
-        let mut game = Game::new(1, 1);
-        s_slot(&mut game);
-        game.last_rotation_kick = Some(0);
-        game.hard_drop();
-        let clear = game
-            .events
-            .iter()
-            .find_map(|e| match e {
-                GameEvent::Cleared(c) => Some(c.clone()),
-                _ => None,
-            })
-            .expect("cleared");
         assert_eq!(clear.kind, ClearKind::Normal);
-        assert_eq!(clear.attack, 2, "a plain triple");
-        assert!(!game.b2b_armed(), "and it breaks the chain");
+        assert_eq!(clear.lines, 3);
+        assert_eq!(clear.score_gained, 500);
+        assert_eq!(clear.attack, 2);
+        assert!(!clear.b2b);
+        assert!(!game.b2b_armed());
+        assert_eq!(game.stats.tspins, 0);
     }
 
     #[test]
-    fn a_piece_that_can_still_wriggle_did_not_spin() {
-        // The same S rotated into place, but with the right-hand wall
-        // taken away so it could have been slid in.
+    fn an_immobile_s_piece_without_a_clear_earns_no_spin_bonus() {
         let mut game = Game::new(1, 1);
-        game.spin_rule = SpinRule::AllSpin;
         s_slot(&mut game);
-        game.board.set_cell(5, 2, None);
-        assert!(game.board.fits(&game.active.shifted(0, 1)));
+        // Open each row away from the slot so the S still cannot move.
+        for y in 0..3 {
+            game.board.set_cell(0, y, None);
+        }
         game.last_rotation_kick = Some(0);
         game.hard_drop();
+        assert_eq!(game.score, 0);
+        assert_eq!(game.stats.tspins, 0);
         assert!(
-            !game
-                .events
-                .iter()
-                .any(|e| matches!(e, GameEvent::Cleared(c) if c.kind == ClearKind::Spin)),
-            "a mobile piece must not count as a spin"
+            !game.events.iter().any(|event| matches!(
+                event,
+                GameEvent::SpinNoLines { .. } | GameEvent::Cleared(_)
+            ))
         );
     }
 

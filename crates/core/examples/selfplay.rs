@@ -32,7 +32,6 @@ fn run_stage(stage: u32) {
                 0,
                 game.b2b_chain(),
                 game.combo(),
-                game.spin_rule,
                 &profile,
                 &mut rng,
             ) else {

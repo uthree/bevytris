@@ -770,9 +770,9 @@ fn map_events_to_effects(
             }
             GameEvent::Held => play(Sfx::Hold, gain),
             GameEvent::HoldBlocked => play(Sfx::HoldFail, 0.5 * gain),
-            GameEvent::SpinNoLines { piece, mini } => {
+            GameEvent::SpinNoLines { mini } => {
                 play(Sfx::TSpin, 0.7 * gain);
-                let label = format!("{piece:?}-SPIN{}", if *mini { " MINI" } else { "" });
+                let label = format!("T-SPIN{}", if *mini { " MINI" } else { "" });
                 spawn_banner(
                     &mut commands,
                     center + Vec2::new(0.0, 40.0 + banner_stagger),
@@ -878,13 +878,6 @@ fn map_events_to_effects(
                     (ClearKind::TSpinMini, n) => format!(
                         "T-SPIN MINI {}",
                         ["", "SINGLE", "DOUBLE", ""][n.min(3) as usize]
-                    ),
-                    // A spin is named after the piece that made it, the
-                    // way a T-spin is: "S-SPIN DOUBLE".
-                    (ClearKind::Spin, n) => format!(
-                        "{:?}-SPIN {}",
-                        clear.piece,
-                        ["", "SINGLE", "DOUBLE", "TRIPLE", "QUAD"][n.min(4) as usize]
                     ),
                 };
                 if clear.b2b {

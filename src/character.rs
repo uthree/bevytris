@@ -703,10 +703,7 @@ fn voice_for(event: &GameEvent, two_boards: bool) -> Option<VoiceLine> {
         GameEvent::Cleared(c) => {
             if c.perfect_clear {
                 named(VoiceKind::PerfectClear)
-            } else if matches!(
-                c.kind,
-                ClearKind::TSpin | ClearKind::TSpinMini | ClearKind::Spin
-            ) {
+            } else if matches!(c.kind, ClearKind::TSpin | ClearKind::TSpinMini) {
                 named(VoiceKind::TSpin)
             } else if c.lines >= 4 {
                 named(VoiceKind::Tetris)
@@ -760,7 +757,7 @@ fn cutin_for_clear(c: &LineClear) -> Option<CutInKind> {
     if c.perfect_clear {
         return Some(CutInKind::PerfectClear);
     }
-    if matches!(c.kind, ClearKind::TSpin | ClearKind::Spin) {
+    if c.kind == ClearKind::TSpin {
         return match c.lines {
             3 => Some(CutInKind::TSpinTriple),
             2 => Some(CutInKind::TSpinDouble),
@@ -2284,7 +2281,6 @@ mod tests {
         GameEvent::Cleared(LineClear {
             lines,
             kind,
-            piece: crate::core::piece::PieceKind::T,
             b2b: false,
             b2b_chain: 0,
             combo: 0,

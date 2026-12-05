@@ -204,10 +204,6 @@ pub struct CustomMatchConfig {
     pub hold: bool,
     /// Previews shown to both boards (0..=5).
     pub previews: u32,
-    /// Every piece may spin, not just T — a lock straight out of a
-    /// rotation pays like a T-spin when the piece lands immobile. This is
-    /// ZONE BATTLE's own rule, offered here for any match.
-    pub all_spin: bool,
     /// Back-to-back pays more the longer the chain runs. Off pins it at
     /// the flat +1 row the guideline gives.
     pub b2b_chain: bool,
@@ -229,7 +225,6 @@ impl Default for CustomMatchConfig {
             messiness: 0,
             hold: true,
             previews: 5,
-            all_spin: false,
             b2b_chain: true,
         }
     }
@@ -1197,6 +1192,13 @@ mod tests {
         let loaded = GameSettings::from_file(file);
         assert_eq!(loaded.keys_for(Action::Hold), [KeyCode::KeyC]);
         assert_eq!(loaded.keys_for(Action::MoveLeft), [KeyCode::ArrowLeft]);
+    }
+
+    #[test]
+    fn custom_match_settings_with_old_all_spin_field_still_load() {
+        let config: CustomMatchConfig = ron::from_str("(all_spin: true, wins_needed: 3)")
+            .expect("old custom settings should load");
+        assert_eq!(config.wins_needed, 3);
     }
 
     /// One input, one action. Taking a key from an action that has only
