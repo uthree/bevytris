@@ -2,7 +2,7 @@
 
 ## Music
 
-The twelve pieces in `assets/music/` were composed for this project and
+The seventeen pieces in `assets/music/` were composed for this project and
 rendered with Auris Studio from the scores in `scripts/music/`. They are
 covered by the repository's own license. (From 0.4.0 to 0.7.0 the BGM was
 generated at runtime by an algorithmic composer instead.)

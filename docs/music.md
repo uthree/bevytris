@@ -1,6 +1,8 @@
 # Music
 
-The game ships twelve pieces, two for each kind of scene. Each is an Ogg
+The game ships seventeen pieces: four for versus, three each for single
+play, zen and zen at top gravity, and two each for the menus and the
+result screen. Each is an Ogg
 Vorbis file in `assets/music/` with a JSON sidecar beside it.
 
 | File | Plays in | Title | Style |
@@ -9,21 +11,27 @@ Vorbis file in `assets/music/` with a JSON sidecar beside it.
 | `title_b` | title screen and menus | Snowfield | quiet ambient (muted-mallet ostinato, strings, piano), F major, 84 BPM, 24-bar loop |
 | `solo` | single play and sprint | Quiet Columns | lo-fi hip-hop, F major, 80 BPM, swung, 24-bar loop |
 | `solo_b` | single play and sprint | Window Seat | bossa nova, G major, 124 BPM, 32-bar loop |
+| `solo_c` | single play and sprint | Corner Café | neo-soul (flute, warm guitar, finger bass), Eb major, 84 BPM, swung, 24-bar loop |
 | `zen` | zen | Still Water | ambient, Eb major, 64 BPM, 32-bar loop |
 | `zen_b` | zen | Paper Lanterns | ambient (strings, harp, whistle), A major, 60 BPM, 32-bar loop |
+| `zen_c` | zen | Morning Mist | ambient (choir, harp harmonics, cor anglais), F major, 58 BPM, 24-bar loop |
 | `zen_peak` | zen once gravity tops out | Weightless | ambient with a soft pulse, Db major, 92 BPM, 24-bar loop |
 | `zen_peak_b` | zen once gravity tops out | Orbit | music box over a pluck arpeggio, E major, 100 BPM, 24-bar loop |
+| `zen_peak_c` | zen once gravity tops out | Lighthouse | marimba ostinato and hammered dulcimer over a light beat, Bb major, 96 BPM, 24-bar loop |
 | `versus` | every match against an opponent | Overdrive Duel | rock, E minor, 168 BPM, 36-bar loop |
 | `versus_b` | every match against an opponent | Red Zone | electronic, D minor, 150 BPM, 32-bar loop |
+| `versus_c` | every match against an opponent | Iron Banner | orchestral (string ostinato, horn, trumpet, timpani), G minor, 160 BPM, 32-bar loop |
+| `versus_d` | every match against an opponent | Full Throttle | fast anime rock (synth lead, power chords, piano), A major, 176 BPM, 32-bar loop |
 | `result` | the result screen | Afterglow | two-bar brass fanfare, then an 8-bar loop in Bb major |
 | `result_b` | the result screen | Encore | two-bar fanfare, then an 8-bar swing loop in F major |
 
 ## Playback
 
-Each time the game enters a scene it picks one of that scene's two pieces
-at random. Staying in the scene keeps the piece: a restart, or moving
-between menus, does not reshuffle. The listening room (MUSIC) lists all
-twelve and plays the one chosen there.
+Each time the game enters a scene it picks one of that scene's pieces at
+random. A scene with three or more never picks the piece it played last
+time. Staying in the scene keeps the piece: a restart, or moving between
+menus, does not reshuffle. The listening room (MUSIC) lists all seventeen
+and plays the one chosen there.
 
 `src/music.rs` decodes every file on its own thread at startup and plays
 them through one endless stream. The stream jumps from the loop end back
@@ -69,10 +77,11 @@ scores stay the source of truth.
 
 Each piece is mastered for its scene rather than to one level. Measured on
 the shipped Ogg files (integrated loudness, sample peak): versus -15.6 LUFS /
--1.8 dBFS, versus_b -14.7 / -1.7, result -15.4 / -1.0, result_b -15.9 /
--3.1, title -19.6 / -6.9, title_b -18.8 / -1.0, solo -17.6 / -0.8, solo_b
--16.6 / -3.0, zen peak -17.7 / -2.1, zen_peak_b -17.3 / -1.3, zen -18.3 /
--3.7, zen_b -18.3 / -5.2. The renders are limited to -1 dBTP;
+-1.8 dBFS, versus_b -14.7 / -1.7, versus_c -15.5 / -1.0, versus_d -15.0 /
+-1.1, result -15.4 / -1.0, result_b -15.9 / -3.1, title -19.6 / -6.9,
+title_b -18.8 / -1.0, solo -17.6 / -0.8, solo_b -16.6 / -3.0, solo_c -17.0 /
+-0.8, zen peak -17.7 / -2.1, zen_peak_b -17.3 / -1.3, zen_peak_c -18.3 /
+-2.5, zen -18.3 / -3.7, zen_b -18.3 / -5.2, zen_c -18.4 / -4.0. The renders are limited to -1 dBTP;
 Vorbis encoding lets a few peaks rise by up to 0.3 dB.
 
 ## Sound effects

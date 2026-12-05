@@ -1329,8 +1329,8 @@ fn setup_jukebox(
                     Node {
                         flex_direction: FlexDirection::Column,
                         align_items: AlignItems::Center,
-                        row_gap: px(4),
-                        padding: UiRect::axes(px(48), px(28)),
+                        row_gap: px(2),
+                        padding: UiRect::axes(px(48), px(24)),
                         ..default()
                     },
                     BackgroundColor(Color::srgba(0.02, 0.03, 0.06, 0.82)),
@@ -1353,7 +1353,7 @@ fn setup_jukebox(
                         parent.spawn((
                             Text::new(""),
                             TextFont {
-                                font_size: FontSize::Px(18.0),
+                                font_size: FontSize::Px(16.0),
                                 ..default()
                             },
                             TextColor(Color::srgb(0.75, 0.8, 0.9)),

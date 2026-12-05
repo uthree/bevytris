@@ -92,17 +92,22 @@ macro_rules! piece {
 }
 
 /// Every piece, in the order the listening room lists them.
-const PIECES: [Piece; 12] = [
+const PIECES: [Piece; 17] = [
     piece!("title", Title),
     piece!("title_b", Title),
     piece!("solo", Solo),
     piece!("solo_b", Solo),
+    piece!("solo_c", Solo),
     piece!("zen", Zen),
     piece!("zen_b", Zen),
+    piece!("zen_c", Zen),
     piece!("zen_peak", ZenPeak),
     piece!("zen_peak_b", ZenPeak),
+    piece!("zen_peak_c", ZenPeak),
     piece!("versus", Versus),
     piece!("versus_b", Versus),
+    piece!("versus_c", Versus),
+    piece!("versus_d", Versus),
     piece!("result", Result),
     piece!("result_b", Result),
 ];
@@ -147,9 +152,14 @@ impl Track {
         Track::ALL.into_iter().filter(move |t| t.scene() == scene)
     }
 
-    /// One of `scene`'s pieces, chosen by `roll`.
-    fn pick(scene: Scene, roll: u32) -> Track {
-        let pieces: Vec<Track> = Track::of(scene).collect();
+    /// One of `scene`'s pieces, chosen by `roll`. When the scene has
+    /// three or more, `last` (the piece it played the time before) is left
+    /// out, so the same piece never comes twice in a row.
+    fn pick(scene: Scene, roll: u32, last: Option<Track>) -> Track {
+        let mut pieces: Vec<Track> = Track::of(scene).collect();
+        if pieces.len() >= 3 {
+            pieces.retain(|t| Some(*t) != last);
+        }
         pieces[roll as usize % pieces.len()]
     }
 }
@@ -500,6 +510,8 @@ pub struct MusicEngine {
     /// where the choice is the player's.
     scene: Option<Scene>,
     scores: HashMap<Track, Score>,
+    /// The piece each scene played last, so the next visit picks another.
+    last: HashMap<Scene, Track>,
     /// Set when the new piece should be named in the corner.
     announce: bool,
 }
@@ -561,7 +573,7 @@ pub struct Jukebox {
 impl Default for Jukebox {
     fn default() -> Self {
         Jukebox {
-            track: Track::pick(Scene::Versus, 0),
+            track: Track::pick(Scene::Versus, 0, None),
         }
     }
 }
@@ -589,6 +601,7 @@ impl Plugin for MusicPlugin {
             want: None,
             scene: None,
             scores,
+            last: HashMap::new(),
             announce: false,
         });
         app.insert_resource(PendingStream(Some(MusicStream { link })));
@@ -699,17 +712,18 @@ fn scene_for(
 
 /// The piece to switch to, or `None` to keep the current one. Staying in
 /// a scene keeps its piece: a restart, or moving between menus, does not
-/// reshuffle. Entering one rolls for a piece afresh.
+/// reshuffle. Entering one rolls for a piece afresh, avoiding `last`.
 fn next_track(
     current: Option<Scene>,
     scene: Option<Scene>,
     jukebox: Track,
     roll: u32,
+    last: Option<Track>,
 ) -> Option<Track> {
     match scene {
         None => Some(jukebox),
         Some(scene) if current == Some(scene) => None,
-        Some(scene) => Some(Track::pick(scene, roll)),
+        Some(scene) => Some(Track::pick(scene, roll, last)),
     }
 }
 
@@ -727,10 +741,14 @@ fn choose_track(
         *mode,
         zen_peak.0,
     );
-    let Some(track) = next_track(engine.scene, scene, jukebox.track, rand::random()) else {
+    let last = scene.and_then(|s| engine.last.get(&s).copied());
+    let Some(track) = next_track(engine.scene, scene, jukebox.track, rand::random(), last) else {
         return;
     };
     engine.scene = scene;
+    if let Some(scene) = scene {
+        engine.last.insert(scene, track);
+    }
     if engine.want == Some(track) {
         return;
     }
@@ -957,7 +975,7 @@ mod tests {
     }
 
     #[test]
-    fn every_scene_has_two_pieces_and_a_roll_reaches_both() {
+    fn every_scene_has_its_pieces_and_a_roll_reaches_them_all() {
         for scene in [
             Scene::Title,
             Scene::Solo,
@@ -967,8 +985,13 @@ mod tests {
             Scene::Result,
         ] {
             let pieces: Vec<Track> = Track::of(scene).collect();
-            assert_eq!(pieces.len(), 2, "{scene:?}");
-            let rolled: Vec<Track> = (0..4).map(|r| Track::pick(scene, r)).collect();
+            let want = match scene {
+                Scene::Versus => 4,
+                Scene::Solo | Scene::Zen | Scene::ZenPeak => 3,
+                Scene::Title | Scene::Result => 2,
+            };
+            assert_eq!(pieces.len(), want, "{scene:?}");
+            let rolled: Vec<Track> = (0..8).map(|r| Track::pick(scene, r, None)).collect();
             for p in &pieces {
                 assert!(rolled.contains(p), "{scene:?} never rolls {p:?}");
             }
@@ -982,21 +1005,40 @@ mod tests {
     fn a_scene_keeps_its_piece_until_it_is_left() {
         let jukebox = Track::ALL[3];
         // Entering a scene picks one of its pieces...
-        let first = next_track(None, Some(Scene::Versus), jukebox, 1).unwrap();
+        let first = next_track(None, Some(Scene::Versus), jukebox, 1, None).unwrap();
         assert_eq!(first.scene(), Scene::Versus);
         // ...staying in it (a restart) keeps it, whatever the roll...
         assert_eq!(
-            next_track(Some(Scene::Versus), Some(Scene::Versus), jukebox, 0),
+            next_track(Some(Scene::Versus), Some(Scene::Versus), jukebox, 0, None),
             None
         );
         // ...and coming back after another scene rolls again.
-        let again = next_track(Some(Scene::Result), Some(Scene::Versus), jukebox, 0).unwrap();
+        let again = next_track(Some(Scene::Result), Some(Scene::Versus), jukebox, 0, None).unwrap();
         assert_eq!(again.scene(), Scene::Versus);
         // The listening room plays exactly what was chosen.
         assert_eq!(
-            next_track(Some(Scene::Title), None, jukebox, 7),
+            next_track(Some(Scene::Title), None, jukebox, 7, None),
             Some(jukebox)
         );
+    }
+
+    #[test]
+    fn a_scene_with_three_pieces_never_repeats_the_last_one() {
+        for scene in [Scene::Solo, Scene::Zen, Scene::ZenPeak, Scene::Versus] {
+            for last in Track::of(scene) {
+                for roll in 0..16 {
+                    let next = Track::pick(scene, roll, Some(last));
+                    assert_ne!(next, last, "{scene:?} repeated {last:?}");
+                    assert_eq!(next.scene(), scene);
+                }
+            }
+        }
+        // With only two, either may come again: the choice stays random.
+        let title: Vec<Track> = Track::of(Scene::Title).collect();
+        let rolled: Vec<Track> = (0..4)
+            .map(|r| Track::pick(Scene::Title, r, Some(title[0])))
+            .collect();
+        assert!(rolled.contains(&title[0]) && rolled.contains(&title[1]));
     }
 
     #[test]

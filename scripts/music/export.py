@@ -22,6 +22,11 @@ META = {
     "zen_peak_b": ("Orbit", 4, False, 0),
     "versus_b": ("Red Zone", 2, True, 0),
     "result_b": ("Encore", 5, False, 2),
+    "versus_c": ("Iron Banner", 7, True, 0),
+    "versus_d": ("Full Throttle", 9, False, 0),
+    "solo_c": ("Corner Café", 3, False, 0),
+    "zen_c": ("Morning Mist", 5, False, 0),
+    "zen_peak_c": ("Lighthouse", 10, False, 0),
 }
 ROLE = {"lead": 0, "harmony": 1, "bass": 2, "drums": 3}
 

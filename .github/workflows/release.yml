@@ -127,8 +127,9 @@ jobs:
             - Gamepad support, DAS/ARR/SDF tuning, VSync & fullscreen (F11)
             - English / Japanese UI, auto-detected from the OS (switchable in settings)
             - HDR bloom, particles, shockwaves, board inertia, Misaki pixel font
-            - Original soundtrack: twelve pieces, two per scene, picked at random each
-              time (rock and electronic battle themes, lo-fi and bossa for solo, ambient
+            - Original soundtrack: seventeen pieces, two to four per scene, picked at random
+              each time (rock, electronic and orchestral battle themes, lo-fi, bossa and
+              neo-soul for solo, ambient
               pieces for zen, quiet ambient menu themes, results fanfares), each
               looping seamlessly
             - MUSIC room: play any piece with the piano roll of its score filling the screen
