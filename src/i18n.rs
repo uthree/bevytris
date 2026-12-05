@@ -133,7 +133,7 @@ pub struct Strings {
     pub vs_cpu: &'static str,
     pub zone_battle: &'static str,
     pub custom_match: &'static str,
-    /// Listening room: pick a piece, watch the piano roll.
+    /// Listening room: pick a piece from the soundtrack.
     pub jukebox: &'static str,
     pub jukebox_hint: &'static str,
     /// Listening room: where each piece plays in the game, one per row.
@@ -369,7 +369,7 @@ pub const EN: Strings = Strings {
     desc_vs: "BATTLE CPU RIVALS THROUGH 30 STAGES",
     desc_zone: "VS WITH A SUPER MOVE: CANCEL OR DIG GARBAGE TO CHARGE, STOP TIME, STRIKE BIG",
     desc_custom: "BUILD YOUR OWN VS MATCH: CPU SKILL & STYLE, RULES AND HANDICAPS",
-    desc_jukebox: "LISTEN TO THE SOUNDTRACK AND WATCH THE PIANO ROLL",
+    desc_jukebox: "LISTEN TO THE SOUNDTRACK",
     desc_settings: "KEY BINDINGS, HANDLING AND VOLUME",
     desc_quit: "EXIT THE GAME",
     desc_marathon: "CLASSIC ENDLESS MODE - GRAVITY RISES EVERY 10 LINES",
@@ -531,7 +531,7 @@ pub const JA: Strings = Strings {
     desc_vs: "全30ステージのCPU対戦",
     desc_zone: "必殺技つき対戦: ガベージの相殺や掘りでゲージを溜め、時を止めて一撃",
     desc_custom: "ルールを自由に設定して対戦: CPUの強さ・タイプ・ハンデなど",
-    desc_jukebox: "ゲームの曲を聴きながらピアノロールを眺める",
+    desc_jukebox: "ゲームの曲を選んで聴く",
     desc_settings: "キー設定・操作感・音量",
     desc_quit: "ゲームを終了",
     desc_marathon: "定番のエンドレス。10ラインごとに落下が速くなる",

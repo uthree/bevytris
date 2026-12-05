@@ -73,15 +73,15 @@ A guideline-flavored Tetris clone written in Rust with [Bevy Engine](https://bev
   frames, screen shake, banners, confetti, and procedural background scenes
   (morphing 3D particle figures, matrix-style code rain, a spiral galaxy, an
   audio-reactive visualizer, plants, a Sierpinski carpet, a pixel sunset,
-  Conway's Life, and a live piano roll of the music) that all pulse with the
+  and Conway's Life) that all pulse with the
   game's own soundscape — one scene, freshly tinted, per match
-- **Original soundtrack** — seventeen pieces written for the game, two to
-  four per kind of scene, one of which is picked at random each time: rock,
+- **Original soundtrack** — twenty-one pieces written for the game, two to
+  six per kind of scene, one of which is picked at random each time: rock,
   electronic and orchestral battle themes for versus, lo-fi, bossa and
   neo-soul loops for solo and sprint, ambient pieces for zen (and pulsing ones once its gravity tops
   out), quiet ambient themes for the menus, and brass fanfares for
-  the results. Each loops seamlessly; the MUSIC room plays any of them with the
-  piano roll of its score filling the screen. See [docs/music.md](docs/music.md)
+  the results. Each loops seamlessly. The MUSIC room plays any track in the
+  soundtrack. See [docs/music.md](docs/music.md).
 - **Sound effects** — made for the game in the soundtrack's palette: soft
   wooden clicks for moving pieces, vibraphone and glockenspiel bells for
   clears, kalimba for menus; combo chimes climb a pentatonic scale as the
