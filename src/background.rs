@@ -11,8 +11,6 @@
 //!   squares through the middle.
 //! * GARDEN, FRACTAL, SUNSET, AUTOMATON — plants, a Sierpinski carpet
 //!   zoom, a pixel sunset, and Conway's Life.
-//! * PIANOROLL — the score of the music that is playing right now,
-//!   scrolling past a fixed playhead.
 //!
 //! One scene is rolled per match and stays for the whole of it — long
 //! enough to become the place the match happened, instead of a slideshow
@@ -20,8 +18,7 @@
 //! gravity, which crossfades to a fresh scene along with the music.
 //!
 //! Everything breathes with [`AudioPulse`], which is fed by the
-//! synthesizer's own envelope plus every sound effect the game plays — so
-//! the visualizer bars really are the notes you are hearing. The classic
+//! music stream's envelope plus every sound effect the game plays. The classic
 //! falling starfield stays on across all scenes (and still lunges via
 //! [`StarSurge`] on big clears).
 
@@ -30,7 +27,7 @@ use rand::Rng;
 
 use crate::audio::PlaySfx;
 use crate::emissive;
-use crate::music::{MusicEngine, ScoreFeed, role};
+use crate::music::MusicEngine;
 use crate::session::{GameSession, PrimaryPlayer, ZenPeak};
 use crate::state::AppState;
 
@@ -71,7 +68,7 @@ impl Default for AudioPulse {
     }
 }
 
-const SCENE_COUNT: usize = 9;
+const SCENE_COUNT: usize = 8;
 const FORMATION: usize = 0;
 const CYBER: usize = 1;
 const GALAXY: usize = 2;
@@ -80,7 +77,6 @@ const GARDEN: usize = 4;
 const FRACTAL: usize = 5;
 const SUNSET: usize = 6;
 const AUTOMATON: usize = 7;
-const PIANOROLL: usize = 8;
 
 /// Scene names, in index order — the log line, and the values
 /// `BEVYTRIS_SCENE` accepts.
@@ -93,7 +89,6 @@ const SCENE_NAMES: [&str; SCENE_COUNT] = [
     "fractal",
     "sunset",
     "automaton",
-    "pianoroll",
 ];
 
 /// One color scheme shared by every scene.
@@ -325,7 +320,6 @@ impl Plugin for BackgroundPlugin {
             Ok("fractal") => (FRACTAL, true),
             Ok("sunset") => (SUNSET, true),
             Ok("automaton") => (AUTOMATON, true),
-            Ok("pianoroll") => (PIANOROLL, true),
             _ => (rand::rng().random_range(0..SCENE_COUNT), false),
         };
         app.init_resource::<StarSurge>()
@@ -359,7 +353,6 @@ impl Plugin for BackgroundPlugin {
                     animate_fractal,
                     animate_sunset,
                     animate_automaton,
-                    animate_pianoroll,
                 )
                     .chain(),
             );
@@ -946,36 +939,8 @@ fn setup_background(mut commands: Commands, asset_server: Res<AssetServer>) {
             }
         });
 
-    // PIANOROLL — the playing piece's own score, scrolling right to left past
-    // a fixed playhead. Horizontal on purpose: tetrominoes already own
-    // the vertical axis, and falling notes make the piece look like it is
-    // drifting sideways. It also survives the opaque board slab, since
-    // streaks pass behind it and come out the other side.
-    commands
-        .spawn((
-            SceneRoot(PIANOROLL),
-            Transform::from_xyz(0.0, 0.0, -26.0),
-            Visibility::default(),
-        ))
-        .with_children(|parent| {
-            // Notes and nothing else. There is no grid, no row banding and
-            // no playhead line: a piano roll is already the most
-            // structured thing on screen, and behind a board that the
-            // player is reading closely, all that scaffolding just
-            // competes. The note-on flash marks where "now" is on its own.
-            for i in 0..ROLL_NOTES {
-                parent.spawn((
-                    Sprite::from_color(Color::NONE, Vec2::ZERO),
-                    Transform::from_xyz(0.0, 0.0, 0.1 + 0.01 * (i % 4) as f32),
-                    RollPart(i),
-                ));
-            }
-        });
-
     // Palette-tinted backdrop gradients (sunset paints its own sky).
-    for scene in [
-        FORMATION, CYBER, GALAXY, VISUALIZER, GARDEN, FRACTAL, AUTOMATON, PIANOROLL,
-    ] {
+    for scene in [FORMATION, CYBER, GALAXY, VISUALIZER, GARDEN, FRACTAL, AUTOMATON] {
         commands.spawn((
             Sprite::from_color(Color::NONE, Vec2::new(1440.0, 800.0)),
             Transform::from_xyz(0.0, 0.0, -29.0),
@@ -1004,7 +969,6 @@ fn setup_background(mut commands: Commands, asset_server: Res<AssetServer>) {
 fn update_audio_pulse(
     time: Res<Time>,
     engine: Res<MusicEngine>,
-    feed: Res<ScoreFeed>,
     mut pulse: ResMut<AudioPulse>,
     mut sfx: MessageReader<PlaySfx>,
 ) {
@@ -1015,8 +979,7 @@ fn update_audio_pulse(
     for msg in sfx.read() {
         hit += (msg.gain.min(1.5)) * 0.3;
     }
-    // The synthesizer publishes its own envelope, so the background now
-    // reacts to the music itself and not just to a proxy.
+    // The stream measures the level of the mixed audio.
     let music = engine.link.energy().min(1.0);
     pulse.energy = (pulse.energy.max(0.35 * music) + hit).min(1.6);
     // Fast decay toward a gentle idle breath, so quiet menus still move.
@@ -1026,23 +989,11 @@ fn update_audio_pulse(
     let energy = pulse.energy;
     pulse.slow += (energy - pulse.slow) * (1.2 * dt).min(1.0);
 
-    // Real spectrum: twelve pitch classes in two registers, taken from
-    // the notes actually sounding right now. A sine wobble stands in
-    // underneath so quiet menus still have something to show.
-    let mut real = [0.0f32; BANDS];
-    for n in &feed.notes {
-        // Drums carry no pitch and would all pile into one band.
-        if n.voice == role::DRUMS || n.at > feed.pos || feed.pos >= n.end {
-            continue;
-        }
-        let idx = (n.midi % 12) as usize + if n.midi >= 60 { 12 } else { 0 };
-        real[idx.min(BANDS - 1)] += n.vel as f32 / 127.0;
-    }
+    // Vary the bars independently and scale them with music and effects.
     for (i, band) in pulse.bands.iter_mut().enumerate() {
         let fi = i as f32;
         let wobble = ((t * (2.1 + fi * 0.37)).sin() * (t * (1.3 + fi * 0.11) + fi).cos()).abs();
-        let floor = (0.12 + wobble) * (0.35 + energy) * 0.5;
-        let target = real[i].min(1.4).max(floor);
+        let target = (0.12 + wobble) * (0.35 + energy + music) * 0.5;
         *band += (target - *band) * (8.0 * dt).min(1.0);
     }
 }
@@ -1119,23 +1070,14 @@ fn update_scene_state(
 
     // The show only runs during gameplay; menus fade back to the quiet
     // starfield (in over ~2 s, out faster so the title calms right down).
-    // The listening room is the exception: the whole point of it is to
-    // watch the score, so it gets the piano roll and nothing else.
-    let listening = *app_state.get() == AppState::Jukebox;
-    let playing = listening || matches!(*app_state.get(), AppState::Playing | AppState::Restarting);
+    let playing = matches!(*app_state.get(), AppState::Playing | AppState::Restarting);
     let rate = if playing { dt / 2.0 } else { dt / 0.8 };
     let target = if playing { 1.0 } else { 0.0 };
     state.master += (target - state.master).clamp(-rate, rate);
 
-    if listening {
-        state.active = PIANOROLL;
-        state.prev = PIANOROLL;
-        state.fade = 1.0;
-    }
-
     // The one mid-match change there is: zen topping out its gravity ramp
     // hands the run a new backdrop, in step with the new music.
-    if !listening && zen_peak.0 && !state.peaked {
+    if playing && zen_peak.0 && !state.peaked {
         state.peaked = true;
         state.switch(&mut palettes, true);
     }
@@ -1738,147 +1680,6 @@ fn animate_visualizer(
         let y = (f * 21.0 + t * 3.2).sin() * (10.0 + 70.0 * band) + (f * 9.0 - t * 1.4).sin() * 8.0;
         tf.translation.y = y;
         sprite.color = emissive(palette.wave, 1.4).with_alpha(weight * 0.3);
-    }
-}
-
-// ---------------------------------------------------------------------------
-// PIANOROLL
-// ---------------------------------------------------------------------------
-
-/// A pooled note rectangle for the piano roll.
-#[derive(Component)]
-struct RollPart(usize);
-
-/// Lowest drawn pitch (A1) — the triangle bass bottoms out around here.
-const ROLL_LOW_MIDI: i32 = 33;
-const ROLL_ROWS: usize = 56;
-const ROLL_ROW_H: f32 = 12.0;
-/// A dense band arrangement at up to a hundred notes a bar over five bars of visible
-/// score; the AUTOMATON scene already ships 2040 sprites, so there is
-/// plenty of headroom.
-const ROLL_NOTES: usize = 512;
-/// Scroll rate. Sized so the visible future is a little under the
-/// score window `music::window` lays out, otherwise notes pop in at the
-/// right edge.
-const ROLL_PX_PER_SEC: f32 = 240.0;
-/// Where "now" sits: left of centre, so most of the screen is the music
-/// that has not happened yet.
-const ROLL_PLAYHEAD_X: f32 = -150.0;
-const ROLL_DRUM_Y: f32 = -348.0;
-
-fn row_y(row: usize) -> f32 {
-    -336.0 + row as f32 * ROLL_ROW_H + ROLL_ROW_H / 2.0
-}
-
-/// What one pool slot should draw this frame.
-#[derive(Clone, Copy)]
-struct RollDraw {
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    color: Color,
-    alpha: f32,
-    glow: f32,
-}
-
-fn animate_pianoroll(
-    weights: Res<SceneWeights>,
-    palettes: Res<ScenePalettes>,
-    pulse: Res<AudioPulse>,
-    surge: Res<StarSurge>,
-    feed: Res<ScoreFeed>,
-    mut parts: Query<(&RollPart, &mut Transform, &mut Sprite)>,
-) {
-    let weight = weights.scenes[PIANOROLL];
-    if weight <= 0.001 {
-        return;
-    }
-    let palette = palettes.of(PIANOROLL);
-    // Brightness may follow the spiky energy; nothing that MOVES may.
-    let glow_boost = 1.0 + 0.35 * (surge.0 - 1.0).clamp(0.0, 1.5);
-    let global = weight * (0.9 + 0.25 * pulse.slow.min(1.0));
-
-    // Lay the visible notes out into pool slots.
-    let mut draws: [Option<RollDraw>; ROLL_NOTES] = [None; ROLL_NOTES];
-    let mut slot = 0usize;
-    for n in &feed.notes {
-        if slot >= ROLL_NOTES {
-            break;
-        }
-        let x0 = ROLL_PLAYHEAD_X + feed.secs_from_now(n.at) * ROLL_PX_PER_SEC;
-        let x1 = ROLL_PLAYHEAD_X + feed.secs_from_now(n.end) * ROLL_PX_PER_SEC;
-        // A sixteenth at 140 BPM is 107 ms; below a couple of pixels the
-        // sliver just flickers.
-        let w = (x1 - x0).max(14.0);
-        let cx = x0 + w / 2.0;
-        if cx + w / 2.0 < -660.0 || cx - w / 2.0 > 660.0 {
-            continue;
-        }
-        let drum = n.voice == role::DRUMS;
-        let y = if drum {
-            ROLL_DRUM_Y
-        } else {
-            let row = (n.midi as i32 - ROLL_LOW_MIDI).rem_euclid(ROLL_ROWS as i32) as usize;
-            row_y(row)
-        };
-        let vel = 0.55 + 0.45 * (n.vel as f32 / 127.0);
-        let playing = n.at <= feed.pos && feed.pos < n.end;
-        let past = feed.pos >= n.end;
-        // With no grid behind them the notes carry the whole scene, so
-        // they sit a little brighter than they used to. The note-on flash
-        // is the only bloom source, and the column of flashes it makes as
-        // notes cross is what tells you where "now" is.
-        let (base_alpha, glow) = if playing {
-            (0.62 * vel, 2.4 * glow_boost)
-        } else if past {
-            (0.10 * vel, 1.0)
-        } else {
-            (0.20 * vel, 1.0)
-        };
-        // Fade at both edges so nothing pops in or out.
-        let edge = ((cx + 640.0) / 170.0).clamp(0.0, 1.0) * ((640.0 - cx) / 130.0).clamp(0.0, 1.0);
-        draws[slot] = Some(RollDraw {
-            x: cx,
-            y,
-            w: if drum { 9.0 } else { w },
-            h: if drum {
-                9.0
-            } else {
-                9.0 * (0.75 + 0.25 * n.vel as f32 / 127.0)
-            },
-            color: palette.formation[voice_hue(n.voice)],
-            alpha: base_alpha * edge * global,
-            glow,
-        });
-        slot += 1;
-    }
-
-    for (part, mut tf, mut sprite) in &mut parts {
-        match draws[part.0] {
-            Some(d) => {
-                tf.translation.x = d.x;
-                tf.translation.y = d.y;
-                sprite.custom_size = Some(Vec2::new(d.w, d.h));
-                sprite.color = emissive(d.color, d.glow).with_alpha(d.alpha);
-            }
-            None => {
-                // Cheaper than hiding the entity, and keeps the pool in
-                // one archetype.
-                sprite.color = Color::NONE;
-            }
-        }
-    }
-}
-
-/// The four note roles map onto the palette's four tints, so
-/// related lines read as one part: melody, harmony, low end, percussion.
-fn voice_hue(voice: u8) -> usize {
-    match voice {
-        role::LEAD => 0,
-        role::HARMONY => 1,
-        role::BASS => 2,
-        _ => 3,
     }
 }
 

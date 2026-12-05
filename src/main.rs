@@ -70,7 +70,7 @@ fn main() -> AppExit {
     // BEVYTRIS_ZONE_CHARGE=1 starts zone gauges full,
     // BEVYTRIS_ZEN_LEVEL=N starts a zen run part-way up its ramp, and
     // BEVYTRIS_SCENE=formation|cyber|galaxy|visualizer|garden|fractal|
-    // sunset|automaton|pianoroll pins the background scene.
+    // sunset|automaton pins the background scene.
     .insert_state(match std::env::var("BEVYTRIS_SCREEN").as_deref() {
         Ok("settings") => AppState::Settings,
         Ok("solo") => AppState::SoloSelect,

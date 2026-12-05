@@ -224,7 +224,7 @@ impl Plugin for MenuPlugin {
             .add_systems(OnEnter(AppState::Jukebox), setup_jukebox)
             .add_systems(
                 Update,
-                (jukebox_input, refresh_jukebox)
+                (jukebox_input, refresh_jukebox, jukebox_keep_cursor_visible)
                     .chain()
                     .run_if(in_state(AppState::Jukebox)),
             )
@@ -1280,6 +1280,9 @@ const JUKEBOX_ROWS: usize = Track::ALL.len();
 #[derive(Resource, Default)]
 struct JukeboxCursor(usize);
 
+#[derive(Component)]
+struct JukeboxScroll;
+
 /// Where in the game a piece plays, as the listening room names it.
 fn scene_label(s: &Strings, track: Track) -> &'static str {
     match track.scene() {
@@ -1321,9 +1324,7 @@ fn setup_jukebox(
             DespawnOnExit(AppState::Jukebox),
         ))
         .with_children(|outer| {
-            // The piano roll runs right behind this, and a bright note
-            // crossing a line of text makes it unreadable. A panel is
-            // cheaper than fighting the contrast.
+            // The panel keeps the track list legible over the starfield.
             outer
                 .spawn((
                     Node {
@@ -1331,6 +1332,7 @@ fn setup_jukebox(
                         align_items: AlignItems::Center,
                         row_gap: px(2),
                         padding: UiRect::axes(px(48), px(24)),
+                        max_height: percent(100),
                         ..default()
                     },
                     BackgroundColor(Color::srgba(0.02, 0.03, 0.06, 0.82)),
@@ -1349,18 +1351,36 @@ fn setup_jukebox(
                             ..default()
                         },
                     ));
-                    for i in 0..JUKEBOX_ROWS {
-                        parent.spawn((
-                            Text::new(""),
-                            TextFont {
-                                font_size: FontSize::Px(16.0),
+                    parent
+                        .spawn((
+                            Node {
+                                flex_direction: FlexDirection::Column,
+                                align_items: AlignItems::Center,
+                                row_gap: px(2),
+                                overflow: Overflow::scroll_y(),
                                 ..default()
                             },
-                            TextColor(Color::srgb(0.75, 0.8, 0.9)),
-                            TextShadow::default(),
-                            JukeboxRow(i),
-                        ));
-                    }
+                            ScrollPosition::default(),
+                            JukeboxScroll,
+                        ))
+                        .with_children(|list| {
+                            for i in 0..JUKEBOX_ROWS {
+                                list.spawn((
+                                    Node {
+                                        flex_shrink: 0.0,
+                                        ..default()
+                                    },
+                                    Text::new(""),
+                                    TextFont {
+                                        font_size: FontSize::Px(16.0),
+                                        ..default()
+                                    },
+                                    TextColor(Color::srgb(0.75, 0.8, 0.9)),
+                                    TextShadow::default(),
+                                    JukeboxRow(i),
+                                ));
+                            }
+                        });
                     parent.spawn((
                         Text::new(""),
                         TextFont {
@@ -1423,6 +1443,20 @@ fn jukebox_input(
     }
 }
 
+fn jukebox_keep_cursor_visible(
+    cursor: Res<JukeboxCursor>,
+    rows: Query<(&JukeboxRow, &ComputedNode, &UiGlobalTransform)>,
+    mut list: Single<(&ComputedNode, &UiGlobalTransform, &mut ScrollPosition), With<JukeboxScroll>>,
+) {
+    let (node, transform, position) = &mut *list;
+    if max_scroll_y(node) == 0.0 {
+        return;
+    }
+    if let Some((_, row, row_transform)) = rows.iter().find(|(row, ..)| row.0 == cursor.0) {
+        keep_row_visible(node, transform, position, row, row_transform);
+    }
+}
+
 /// `m:ss`, for the now-playing line.
 fn clock(frames: u64) -> String {
     let secs = frames / SAMPLE_RATE as u64;
@@ -1441,16 +1475,13 @@ fn refresh_jukebox(
         if row.0 == JUKEBOX_ROWS {
             // The stream's own report, so what is on screen is what is
             // actually sounding rather than what was asked for.
-            text.0 = match engine.link.now() {
-                Some((track, played)) => {
-                    let score = engine.score(track);
-                    format!(
-                        "♪ {}  {} / {}",
-                        score.title,
-                        clock(score.file_frame(played)),
-                        clock(score.loop_end)
-                    )
-                }
+            text.0 = match engine.link.position() {
+                Some(position) => format!(
+                    "♪ {}  {} / {}",
+                    position.track.title(),
+                    clock(position.frame),
+                    clock(position.loop_end)
+                ),
                 None => String::new(),
             };
             continue;
@@ -1462,7 +1493,7 @@ fn refresh_jukebox(
             "{} {:<16} {} {}",
             if selected { ">" } else { " " },
             scene_label(s, track),
-            engine.score(track).title,
+            track.title(),
             if playing { "♪" } else { " " },
         );
         color.0 = if selected {
@@ -1539,6 +1570,16 @@ fn settings_keep_cursor_visible(
     let Some((_, inode, itf)) = items.iter().find(|(item, ..)| item.index == cursor.0) else {
         return;
     };
+    keep_row_visible(snode, stf, &mut pos, inode, itf);
+}
+
+fn keep_row_visible(
+    snode: &ComputedNode,
+    stf: &UiGlobalTransform,
+    pos: &mut ScrollPosition,
+    inode: &ComputedNode,
+    itf: &UiGlobalTransform,
+) {
     // Everything below is in physical pixels; ScrollPosition wants logical.
     let inv = snode.inverse_scale_factor();
     let margin = 10.0;
@@ -1557,7 +1598,10 @@ fn settings_keep_cursor_visible(
     // already carry the *clamped* scroll offset. Start from that so the follow
     // stays exact instead of building on a position layout never honoured.
     let drawn = snode.scroll_position.y * inv;
-    pos.0.y = (drawn + delta * inv).clamp(0.0, max_scroll_y(snode));
+    let target = (drawn + delta * inv).clamp(0.0, max_scroll_y(snode));
+    if (target - pos.0.y).abs() > 0.1 {
+        pos.0.y = target;
+    }
 }
 
 fn settings_label(

@@ -1,12 +1,9 @@
-//! BGM: pieces written for the game, two for each kind of scene, played
+//! BGM: pieces written for each kind of scene, played
 //! as seamless loops. Each time the game enters a scene it picks one of
 //! that scene's pieces at random.
 //!
-//! Each piece is an Ogg Vorbis file in `assets/music` plus a small JSON
-//! sidecar with its loop points and its notes. The notes are the score the
-//! audio was rendered from; the piano-roll backdrop draws them in step with
-//! the playhead. The scores and the projects they were rendered from live
-//! in `scripts/music`.
+//! Each piece is an Ogg Vorbis file in `assets/music`. The source scores
+//! used to build the audio live in `scripts/music`.
 //!
 //! Playback is one never-ending stream ([`MusicStream`]) whose decoder
 //! owns the current piece and any piece still fading out. The decoder
@@ -31,7 +28,6 @@ use bevy::audio::{
 };
 use bevy::prelude::*;
 use bevy::reflect::TypePath;
-use serde::Deserialize;
 
 use crate::audio::{Bgm, spawn_bgm_toast};
 use crate::config::GameSettings;
@@ -45,14 +41,6 @@ pub const SAMPLE_RATE: u32 = 48_000;
 const FADE_OUT_SECS: f32 = 0.8;
 /// A new piece starts almost at once; the short ramp only hides the click.
 const FADE_IN_SECS: f32 = 0.03;
-
-/// Note roles, as the piano roll colours them.
-pub mod role {
-    pub const LEAD: u8 = 0;
-    pub const HARMONY: u8 = 1;
-    pub const BASS: u8 = 2;
-    pub const DRUMS: u8 = 3;
-}
 
 /// A kind of place in the game, each with its own pieces.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -77,39 +65,46 @@ pub struct Track(u8);
 
 struct Piece {
     stem: &'static str,
+    title: &'static str,
     scene: Scene,
-    sidecar: &'static str,
+    /// Frames to play once before repeating the rest of the file.
+    intro_frames: usize,
 }
 
-macro_rules! piece {
-    ($stem:literal, $scene:ident) => {
-        Piece {
-            stem: $stem,
-            scene: Scene::$scene,
-            sidecar: include_str!(concat!("../assets/music/", $stem, ".json")),
+impl Piece {
+    const fn new(stem: &'static str, title: &'static str, scene: Scene, intro_frames: usize) -> Self {
+        Self {
+            stem,
+            title,
+            scene,
+            intro_frames,
         }
-    };
+    }
 }
 
 /// Every piece, in the order the listening room lists them.
-const PIECES: [Piece; 17] = [
-    piece!("title", Title),
-    piece!("title_b", Title),
-    piece!("solo", Solo),
-    piece!("solo_b", Solo),
-    piece!("solo_c", Solo),
-    piece!("zen", Zen),
-    piece!("zen_b", Zen),
-    piece!("zen_c", Zen),
-    piece!("zen_peak", ZenPeak),
-    piece!("zen_peak_b", ZenPeak),
-    piece!("zen_peak_c", ZenPeak),
-    piece!("versus", Versus),
-    piece!("versus_b", Versus),
-    piece!("versus_c", Versus),
-    piece!("versus_d", Versus),
-    piece!("result", Result),
-    piece!("result_b", Result),
+const PIECES: [Piece; 21] = [
+    Piece::new("title", "First Light", Scene::Title, 0),
+    Piece::new("title_b", "Snowfield", Scene::Title, 0),
+    Piece::new("solo", "Quiet Columns", Scene::Solo, 0),
+    Piece::new("solo_b", "Window Seat", Scene::Solo, 0),
+    Piece::new("solo_c", "Corner Café", Scene::Solo, 0),
+    Piece::new("solo_d", "Glass Garden", Scene::Solo, 0),
+    Piece::new("solo_e", "Blue Hour Walk", Scene::Solo, 0),
+    Piece::new("zen", "Still Water", Scene::Zen, 0),
+    Piece::new("zen_b", "Paper Lanterns", Scene::Zen, 0),
+    Piece::new("zen_c", "Morning Mist", Scene::Zen, 0),
+    Piece::new("zen_peak", "Weightless", Scene::ZenPeak, 0),
+    Piece::new("zen_peak_b", "Orbit", Scene::ZenPeak, 0),
+    Piece::new("zen_peak_c", "Lighthouse", Scene::ZenPeak, 0),
+    Piece::new("versus", "Overdrive Duel", Scene::Versus, 0),
+    Piece::new("versus_b", "Red Zone", Scene::Versus, 0),
+    Piece::new("versus_c", "Iron Banner", Scene::Versus, 0),
+    Piece::new("versus_d", "Full Throttle", Scene::Versus, 0),
+    Piece::new("versus_e", "Relay Rush", Scene::Versus, 0),
+    Piece::new("versus_f", "Crossfire Circuit", Scene::Versus, 0),
+    Piece::new("result", "Afterglow", Scene::Result, 192_000),
+    Piece::new("result_b", "Encore", Scene::Result, 174_545),
 ];
 
 impl Track {
@@ -135,8 +130,8 @@ impl Track {
         self.piece().stem
     }
 
-    fn sidecar(self) -> &'static str {
-        self.piece().sidecar
+    pub fn title(self) -> &'static str {
+        self.piece().title
     }
 
     fn index(self) -> u8 {
@@ -170,82 +165,44 @@ impl std::fmt::Debug for Track {
     }
 }
 
-/// A piece's sidecar: its loop and the notes it was rendered from.
-#[derive(Deserialize, Clone)]
-pub struct Score {
-    pub title: String,
-    pub bpm: f32,
-    pub beats_per_bar: u32,
-    /// Pitch class of the key's tonic, 0 = C.
-    pub tonic: i32,
-    pub minor: bool,
-    pub sample_rate: u32,
-    /// Loop region in stereo frames of the audio file.
-    pub loop_start: u64,
-    pub loop_end: u64,
-    /// `[start_s, end_s, midi, role, velocity 0..1]`, in file seconds.
-    pub notes: Vec<(f32, f32, u8, u8, f32)>,
-}
-
-impl Score {
-    fn parse(track: Track) -> Score {
-        serde_json::from_str(track.sidecar())
-            .unwrap_or_else(|e| panic!("assets/music/{}.json: {e}", track.stem()))
-    }
-
-    /// Pitch classes of the key's scale, for the piano roll's bands.
-    pub fn scale(&self) -> [bool; 12] {
-        let steps: [i32; 7] = if self.minor {
-            [0, 2, 3, 5, 7, 8, 10]
-        } else {
-            [0, 2, 4, 5, 7, 9, 11]
-        };
-        let mut scale = [false; 12];
-        for s in steps {
-            scale[(self.tonic + s).rem_euclid(12) as usize] = true;
-        }
-        scale
-    }
-
-    /// Where in the file a piece is after `played` frames, following the
-    /// loop back as often as it has wrapped.
-    pub fn file_frame(&self, played: u64) -> u64 {
-        let len = self.loop_end.saturating_sub(self.loop_start).max(1);
-        if played < self.loop_end {
-            played
-        } else {
-            self.loop_start + (played - self.loop_start) % len
-        }
-    }
-}
-
 /// Decoded audio, interleaved stereo at [`SAMPLE_RATE`].
 pub struct Pcm {
     samples: Vec<f32>,
     loop_start: usize,
-    loop_end: usize,
 }
 
 impl Pcm {
-    fn new(samples: Vec<f32>, score: &Score) -> Pcm {
+    fn new(samples: Vec<f32>, track: Track) -> Option<Pcm> {
         let frames = samples.len() / 2;
-        let loop_end = (score.loop_end as usize).min(frames);
-        let loop_start = (score.loop_start as usize).min(loop_end.saturating_sub(1));
-        if score.loop_end as usize != frames {
-            warn!(
-                "music: {} decodes to {frames} frames, its sidecar says {}",
-                score.title, score.loop_end
-            );
+        if frames == 0 {
+            warn!("music: {track:?} decoded to an empty file");
+            return None;
         }
-        Pcm {
+        let intro = track.piece().intro_frames;
+        let loop_start = if intro < frames {
+            intro
+        } else {
+            warn!("music: {track:?} is shorter than its intro; looping the full file");
+            0
+        };
+        Some(Pcm {
             samples,
             loop_start,
-            loop_end,
-        }
+        })
     }
 
     fn frames(&self) -> usize {
         self.samples.len() / 2
+    }
+
+    fn file_frame(&self, played: u64) -> u64 {
+        let start = self.loop_start as u64;
+        let end = self.frames() as u64;
+        if played < end {
+            played
+        } else {
+            start + (played - start) % (end - start)
+        }
     }
 }
 
@@ -273,6 +230,14 @@ fn decode(source: &AudioSource) -> Vec<f32> {
 // ---------------------------------------------------------------------------
 
 const NOTHING: u8 = u8::MAX;
+
+pub struct PlaybackPosition {
+    pub track: Track,
+    pub played: u64,
+    pub frame: u64,
+    pub loop_start: u64,
+    pub loop_end: u64,
+}
 
 /// Everything the main thread and the audio thread say to each other.
 /// The audio thread only ever `try_lock`s, so it never blocks.
@@ -304,6 +269,19 @@ impl Link {
     pub fn now(&self) -> Option<(Track, u64)> {
         let track = Track::from_index(self.playing.load(Ordering::Relaxed))?;
         Some((track, self.played.load(Ordering::Relaxed)))
+    }
+
+    pub fn position(&self) -> Option<PlaybackPosition> {
+        let (track, played) = self.now()?;
+        let library = self.library.lock().ok()?;
+        let pcm = library.get(&track)?;
+        Some(PlaybackPosition {
+            track,
+            played,
+            frame: pcm.file_frame(played),
+            loop_start: pcm.loop_start as u64,
+            loop_end: pcm.frames() as u64,
+        })
     }
 
     pub fn energy(&self) -> f32 {
@@ -357,7 +335,7 @@ impl Voice {
     }
 
     fn next(&mut self) -> (f32, f32) {
-        if self.at >= self.pcm.loop_end || self.at >= self.pcm.frames() {
+        if self.at >= self.pcm.frames() {
             self.at = self.pcm.loop_start;
         }
         let i = self.at * 2;
@@ -501,7 +479,7 @@ impl Decodable for MusicStream {
 // Game side
 // ---------------------------------------------------------------------------
 
-/// The main-thread half: which piece belongs here, and the scores.
+/// The main-thread half: which piece belongs here.
 #[derive(Resource)]
 pub struct MusicEngine {
     pub link: Arc<Link>,
@@ -509,7 +487,6 @@ pub struct MusicEngine {
     /// The scene `want` was picked for; `None` in the listening room,
     /// where the choice is the player's.
     scene: Option<Scene>,
-    scores: HashMap<Track, Score>,
     /// The piece each scene played last, so the next visit picks another.
     last: HashMap<Scene, Track>,
     /// Set when the new piece should be named in the corner.
@@ -523,43 +500,6 @@ impl MusicEngine {
     pub fn now_playing(&self) -> Option<Track> {
         let (track, _) = self.link.now()?;
         (Some(track) == self.want).then_some(track)
-    }
-
-    pub fn score(&self, track: Track) -> &Score {
-        &self.scores[&track]
-    }
-}
-
-/// A window of the score around the playhead, for the piano-roll scene.
-/// The scene and the stream share one clock; deriving beats from
-/// `Time::elapsed` instead would drift audibly inside a minute.
-#[derive(Resource, Default)]
-pub struct ScoreFeed {
-    pub notes: Vec<RollNote>,
-    /// The playhead, in frames since the piece started.
-    pub pos: u64,
-    pub bpm: f32,
-    /// Quarter notes per bar.
-    pub quarters_per_bar: u32,
-    pub tonic: i32,
-    /// Pitch classes of the key, so the roll's bands follow the piece.
-    pub scale: [bool; 12],
-}
-
-#[derive(Clone, Copy)]
-pub struct RollNote {
-    pub at: u64,
-    pub end: u64,
-    pub midi: u8,
-    /// One of [`role`].
-    pub voice: u8,
-    pub vel: u8,
-}
-
-impl ScoreFeed {
-    /// Seconds from the playhead to `at`; negative means already played.
-    pub fn secs_from_now(&self, at: u64) -> f32 {
-        (at as f64 - self.pos as f64) as f32 / SAMPLE_RATE as f32
     }
 }
 
@@ -594,13 +534,11 @@ pub struct MusicPlugin;
 impl Plugin for MusicPlugin {
     fn build(&self, app: &mut App) {
         let link = Arc::new(Link::new());
-        let scores = Track::ALL.iter().map(|t| (*t, Score::parse(*t))).collect();
         app.init_resource::<Jukebox>();
         app.insert_resource(MusicEngine {
             link: link.clone(),
             want: None,
             scene: None,
-            scores,
             last: HashMap::new(),
             announce: false,
         });
@@ -610,15 +548,14 @@ impl Plugin for MusicPlugin {
             Ok("1") | Ok("true")
         );
         app.insert_resource(MusicDebug(debug));
-        app.init_resource::<ScoreFeed>()
-            .init_resource::<PendingFiles>()
+        app.init_resource::<PendingFiles>()
             .add_audio_source::<MusicStream>()
             .add_systems(Startup, (load_files, start_stream))
             .add_systems(
                 Update,
                 (
                     decode_loaded,
-                    (choose_track, feed_score, announce_track, music_debug).chain(),
+                    (choose_track, announce_track, music_debug).chain(),
                 ),
             );
     }
@@ -653,10 +590,13 @@ fn decode_loaded(
         let source = source.clone();
         let track = *track;
         let link = engine.link.clone();
-        let score = engine.score(track).clone();
         std::thread::Builder::new()
             .name(format!("music-{}", track.stem()))
-            .spawn(move || link.insert(track, Pcm::new(decode(&source), &score)))
+            .spawn(move || {
+                if let Some(pcm) = Pcm::new(decode(&source), track) {
+                    link.insert(track, pcm);
+                }
+            })
             .expect("spawn music decoder");
         false
     });
@@ -761,58 +701,6 @@ fn choose_track(
     }
 }
 
-/// Lay the notes around the playhead out on the stream's clock,
-/// repeating the loop as many times as it has played.
-fn feed_score(engine: Res<MusicEngine>, mut feed: ResMut<ScoreFeed>) {
-    let Some((track, played)) = engine.link.now() else {
-        feed.notes.clear();
-        return;
-    };
-    let score = engine.score(track);
-    feed.pos = played;
-    feed.bpm = score.bpm;
-    feed.quarters_per_bar = score.beats_per_bar;
-    feed.tonic = score.tonic;
-    feed.scale = score.scale();
-    feed.notes.clear();
-    window(score, played, &mut feed.notes);
-}
-
-/// Notes from just past the roll's left edge to just past its right one,
-/// in frames since the piece started.
-fn window(score: &Score, played: u64, out: &mut Vec<RollNote>) {
-    let sr = score.sample_rate as f64;
-    let from = played as f64 / sr - 2.5;
-    let to = played as f64 / sr + 3.6;
-    let loop_start = score.loop_start as f64 / sr;
-    let loop_len = (score.loop_end.saturating_sub(score.loop_start)) as f64 / sr;
-    for &(start, end, midi, voice, vel) in &score.notes {
-        let (start, end) = (start as f64, end as f64);
-        let mut push = |s: f64, e: f64| {
-            if e >= from && s <= to {
-                out.push(RollNote {
-                    at: (s * sr).max(0.0) as u64,
-                    end: (e * sr).max(0.0) as u64,
-                    midi,
-                    voice,
-                    vel: (vel * 127.0).round().clamp(0.0, 127.0) as u8,
-                });
-            }
-        };
-        if start < loop_start || loop_len <= 0.0 {
-            // The intro sounds once.
-            push(start, end);
-            continue;
-        }
-        let first = ((from - end) / loop_len).floor().max(0.0) as i64;
-        let last = ((to - start) / loop_len).ceil().max(0.0) as i64;
-        for k in first..=last {
-            let shift = k as f64 * loop_len;
-            push(start + shift, end + shift);
-        }
-    }
-}
-
 /// Name the piece in the corner once it is actually sounding.
 fn announce_track(mut commands: Commands, mut engine: ResMut<MusicEngine>) {
     if !engine.announce {
@@ -822,34 +710,36 @@ fn announce_track(mut commands: Commands, mut engine: ResMut<MusicEngine>) {
         return;
     };
     engine.announce = false;
-    let title = engine.score(track).title.clone();
-    spawn_bgm_toast(&mut commands, &title);
+    spawn_bgm_toast(&mut commands, track.title());
 }
 
 fn music_debug(
     mut commands: Commands,
     debug: Res<MusicDebug>,
     engine: Res<MusicEngine>,
-    feed: Res<ScoreFeed>,
     mut text: Query<&mut Text, With<MusicDebugText>>,
 ) {
     if !debug.0 {
         return;
     }
-    let body = match engine.link.now() {
-        Some((track, played)) => {
-            let score = engine.score(track);
+    let body = match engine.link.position() {
+        Some(PlaybackPosition {
+            track,
+            played,
+            frame,
+            loop_start,
+            loop_end,
+        }) => {
             format!(
                 "{track:?} \"{}\" | want {:?}\n\
                  played {:.1}s  file {:.1}s  loop {:.1}-{:.1}s\n\
-                 roll notes {}  energy {:.2}",
-                score.title,
+                 energy {:.2}",
+                track.title(),
                 engine.want,
                 played as f32 / SAMPLE_RATE as f32,
-                score.file_frame(played) as f32 / SAMPLE_RATE as f32,
-                score.loop_start as f32 / SAMPLE_RATE as f32,
-                score.loop_end as f32 / SAMPLE_RATE as f32,
-                feed.notes.len(),
+                frame as f32 / SAMPLE_RATE as f32,
+                loop_start as f32 / SAMPLE_RATE as f32,
+                loop_end as f32 / SAMPLE_RATE as f32,
                 engine.link.energy(),
             )
         }
@@ -893,7 +783,6 @@ mod tests {
         Arc::new(Pcm {
             samples,
             loop_start: intro,
-            loop_end: intro + body,
         })
     }
 
@@ -986,8 +875,9 @@ mod tests {
         ] {
             let pieces: Vec<Track> = Track::of(scene).collect();
             let want = match scene {
-                Scene::Versus => 4,
-                Scene::Solo | Scene::Zen | Scene::ZenPeak => 3,
+                Scene::Versus => 6,
+                Scene::Solo => 5,
+                Scene::Zen | Scene::ZenPeak => 3,
                 Scene::Title | Scene::Result => 2,
             };
             assert_eq!(pieces.len(), want, "{scene:?}");
@@ -1042,22 +932,6 @@ mod tests {
     }
 
     #[test]
-    fn every_sidecar_parses_and_its_notes_fit_the_piece() {
-        for track in Track::ALL {
-            let s = Score::parse(track);
-            assert_eq!(s.sample_rate, SAMPLE_RATE, "{track:?}");
-            assert!(s.loop_start < s.loop_end, "{track:?}");
-            assert!(!s.notes.is_empty(), "{track:?}");
-            assert!(!s.title.is_empty());
-            let len = s.loop_end as f32 / s.sample_rate as f32;
-            for &(a, b, midi, role, vel) in &s.notes {
-                assert!(a >= 0.0 && a < b && b <= len + 4.0, "{track:?}: {a}..{b}");
-                assert!(midi < 128 && role <= role::DRUMS && (0.0..=1.0).contains(&vel));
-            }
-        }
-    }
-
-    #[test]
     fn the_intro_plays_once_and_the_loop_repeats() {
         // The intro outlasts the 1440-frame fade-in, so both levels show.
         let (link, mut d) = decoder_with(&[(A, pcm(2_000, 400))]);
@@ -1068,6 +942,9 @@ mod tests {
         // ...and everything after it is the loop body, with no gap.
         assert!(out[2_000..].iter().all(|s| (s.0 - 0.5).abs() < 1e-6));
         assert_eq!(link.now(), Some((A, 3_200)));
+        let position = link.position().unwrap();
+        assert_eq!(position.frame, 2_000);
+        assert_eq!(position.loop_end, 2_400);
     }
 
     #[test]
@@ -1075,12 +952,10 @@ mod tests {
         let a = Arc::new(Pcm {
             samples: vec![0.25; 2 * 48_000],
             loop_start: 0,
-            loop_end: 48_000,
         });
         let b = Arc::new(Pcm {
             samples: vec![0.5; 2 * 48_000],
             loop_start: 0,
-            loop_end: 48_000,
         });
         let (link, mut d) = decoder_with(&[(A, a), (B, b)]);
         *link.want.lock().unwrap() = Some(A);
@@ -1100,7 +975,6 @@ mod tests {
         let a = Arc::new(Pcm {
             samples: vec![0.25; 2 * 1000],
             loop_start: 0,
-            loop_end: 1000,
         });
         let (link, mut d) = decoder_with(&[(A, a)]);
         *link.want.lock().unwrap() = Some(A);
@@ -1109,34 +983,6 @@ mod tests {
         let out = run(&mut d, 2_000);
         assert!(out.iter().all(|s| s.0 > 0.2), "the title piece stopped");
         assert_eq!(link.now().map(|n| n.0), Some(A));
-    }
-
-    #[test]
-    fn the_roll_window_repeats_the_loop() {
-        let score = Score {
-            title: "t".into(),
-            bpm: 120.0,
-            beats_per_bar: 4,
-            tonic: 0,
-            minor: false,
-            sample_rate: 1000,
-            loop_start: 1000,
-            loop_end: 3000,
-            notes: vec![
-                (0.5, 0.6, 60, role::LEAD, 0.5),
-                (1.5, 1.6, 64, role::LEAD, 0.5),
-            ],
-        };
-        let mut out = Vec::new();
-        // Ten seconds in: the intro note is long gone, the loop note sits
-        // at 1.5 + 2k seconds.
-        window(&score, 10_000, &mut out);
-        assert!(out.iter().all(|n| n.midi == 64));
-        let mut ats: Vec<u64> = out.iter().map(|n| n.at).collect();
-        ats.sort();
-        assert_eq!(ats, vec![7_500, 9_500, 11_500, 13_500]);
-        assert_eq!(score.file_frame(10_000), 2_000);
-        assert_eq!(score.file_frame(500), 500);
     }
 
     #[test]

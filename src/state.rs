@@ -15,7 +15,7 @@ pub enum AppState {
     ZoneSelect,
     /// Rule sheet editor for a custom match.
     CustomSetup,
-    /// Listening room: pick a seed and a preset, watch the piano roll.
+    /// Listening room: choose a piece from the soundtrack.
     Jukebox,
     /// Who you are playing as. Sits between "a mode was confirmed" and the
     /// match itself, so every start goes through it — but restarts do not
