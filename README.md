@@ -82,8 +82,10 @@ A guideline-flavored Tetris clone written in Rust with [Bevy Engine](https://bev
   out), quiet ambient themes for the menus, and brass fanfares for
   the results. Each loops seamlessly; the MUSIC room plays any of them with the
   piano roll of its score filling the screen. See [docs/music.md](docs/music.md)
-- **Audio** — CC0 8-bit sound effects by Juhani Junkala; combo chimes climb
-  a pentatonic scale as the combo counter grows
+- **Sound effects** — made for the game in the soundtrack's palette: soft
+  wooden clicks for moving pieces, vibraphone and glockenspiel bells for
+  clears, kalimba for menus; combo chimes climb a pentatonic scale as the
+  combo counter grows
 
 ## Download
 
@@ -153,7 +155,7 @@ Settings are stored as RON at the platform config directory, e.g.
   Fully unit-tested; `cargo run -p bevytris-core --example selfplay
   --release` benchmarks the AI ladder headlessly.
 - `src/` — the Bevy app: rendering, input (DAS/ARR), menus, settings
-  persistence, particles/shake/banner effects, audio playback (CC0 sample
+  persistence, particles/shake/banner effects, audio playback (sample
   banks, with runtime pitch-shifting for combo chimes) and the looping
   music player.
 
@@ -168,12 +170,8 @@ See [assets/CREDITS.md](assets/CREDITS.md) for full details.
   synthesized with [VOICEVOX](https://voicevox.hiroshiba.jp/) and each pack
   credits the voice it borrowed in its own `metadata.json`, which the picker
   shows on screen. See [assets/CREDITS.md](assets/CREDITS.md).
-- **Music** (`assets/music/`): original pieces composed for this project
-  with Auris Studio, under the repository's licence.
-- **Sound effects**: ["512 Sound Effects (8-bit style)"](https://opengameart.org/content/512-sound-effects-8-bit-style)
-  by **Juhani Junkala** (SubspaceAudio) — **CC0**. Trimmed and normalized.
-- **Jingles** (tetris / T-spin / perfect clear phrases):
-  ["Music Jingles"](https://kenney.nl/assets/music-jingles) by **Kenney** — **CC0**.
+- **Music and sound effects** (`assets/music/`, `assets/sfx/`): made for
+  this project with Auris Studio, under the repository's licence.
 - **Background art**: ["Space Background"](https://opengameart.org/content/space-background-1)
   by **Westbeam** — **CC0/WTFPL**.
 - **Font**: [Misaki Font (美咲フォント)](https://littlelimit.net/misaki.htm)

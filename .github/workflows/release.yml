@@ -132,7 +132,7 @@ jobs:
               pieces for zen, quiet ambient menu themes, results fanfares), each
               looping seamlessly
             - MUSIC room: play any piece with the piano roll of its score filling the screen
-            - SFX from CC0 samples plus procedurally synthesized bells and booms
+            - New sound effects made in the soundtrack's palette (mallet clicks, vibraphone bells, kalimba)
 
             Full third-party credits in `assets/CREDITS.md`. The character voices are
             VOICEVOX and carry their own attribution terms — see that file before

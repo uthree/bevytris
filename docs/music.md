@@ -74,3 +74,25 @@ the shipped Ogg files (integrated loudness, sample peak): versus -14.8 LUFS /
 -16.6 / -3.0, zen peak -17.7 / -2.1, zen_peak_b -17.3 / -1.3, zen -18.3 /
 -3.7, zen_b -18.3 / -5.2. The renders are limited to -1 dBTP;
 Vorbis encoding lets a few peaks rise by up to 0.3 dB.
+
+## Sound effects
+
+The sound effects in `assets/sfx/` are made the same way as the music, in
+its palette: soft muted-mallet clicks for moving and locking pieces,
+vibraphone and glockenspiel bells for line clears and rewards, kalimba for
+the menus and the combo ladder, timpani and sub bass for impacts, and a
+short trumpet-and-horn call for a win. Tonal effects are in C major.
+
+`scripts/music/sfx.py` writes every effect as a short score in its own
+two-bar slot of one Auris project, and the danger alarm as a separate
+one-bar heartbeat loop. `sfx_export.py` renders the project, cuts each slot
+to its length with a short fade, mixes to mono, peak-normalizes to -1 dBFS
+and writes a low-passed twin into `muffled/` for the zone:
+
+```sh
+cd scripts/music
+python sfx_export.py /tmp/bevytris-sfx ../../assets/sfx
+```
+
+Because every file is peak-normalized, the balance between effects lives in
+the gain table of `src/audio.rs`.
