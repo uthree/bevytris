@@ -68,8 +68,8 @@ scores stay the source of truth.
 ## Loudness
 
 Each piece is mastered for its scene rather than to one level. Measured on
-the shipped Ogg files (integrated loudness, sample peak): versus -14.8 LUFS /
--1.7 dBFS, versus_b -14.7 / -1.7, result -15.4 / -1.0, result_b -15.9 /
+the shipped Ogg files (integrated loudness, sample peak): versus -15.6 LUFS /
+-1.8 dBFS, versus_b -14.7 / -1.7, result -15.4 / -1.0, result_b -15.9 /
 -3.1, title -19.6 / -6.9, title_b -18.8 / -1.0, solo -17.6 / -0.8, solo_b
 -16.6 / -3.0, zen peak -17.7 / -2.1, zen_peak_b -17.3 / -1.3, zen -18.3 /
 -3.7, zen_b -18.3 / -5.2. The renders are limited to -1 dBTP;

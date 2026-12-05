@@ -30,7 +30,8 @@ arp = s.track("Arp", "Synth Pluck", gain=-8, pan=-0.25, preset="synth_bass_tight
               fx=[("auris.fx.eq", dict(hp_enabled=1, hp_freq=250))])
 pad = s.track("Pad", "Synth Pad", gain=-11, sends=[("Room", -8)], fx=[("auris.fx.eq", dict(hp_enabled=1, hp_freq=200))])
 drums = s.track("Drums", "Natural drum kit", kind="drum", gain=-4, sends=[("Room", -12)],
-                fx=[("auris.fx.compressor", dict(threshold_db=-16, ratio=3.5, attack_ms=15, release_ms=120, makeup_db=2))])
+                fx=[("auris.fx.eq", dict(hs_enabled=1, hs_freq=5000, hs_gain=-5)),
+                    ("auris.fx.compressor", dict(threshold_db=-16, ratio=3.5, attack_ms=15, release_ms=120, makeup_db=2))])
 s.master_fx = [("auris.fx.compressor", dict(threshold_db=-12, ratio=2, attack_ms=20, release_ms=150, knee_db=8)),
                ("auris.fx.limiter", dict(input_db=0, ceiling_db=-1.0, release_ms=80))]
 
@@ -172,31 +173,49 @@ for i, r in enumerate(PRE + CHO1 + CHO2):
     pad.part.chord(bar, 1, 4, "B3 D4 F#4" if bar in (19, 27) else PADV[r], 0.55)
 
 # --- drums --------------------------------------------------------------------
+# Cymbals stay under the band: one crash per section start, hats and ride
+# played softer than the kick and snare, and no ride run of eighths.
 D = drums.part
-def rock(bar, k="x...x.x.", sn="..x...x.", h="xoxoxoxo", **extra):
-    D.bar(bar, k=k, s=sn, h=h, **extra)
+
+
+def crash(bar, vel=0.55):
+    D.n(bar, 1, 1, 49, vel)
+
+
+def rock(bar, k="x...x.x.", sn="..x...x.", h="xoxoxoxo"):
+    D.bar(bar, k=k, s=sn)
+    D.bar(bar, h=h, vel=0.6)
+
 
 for b in range(1, 5):
-    rock(b, k="x..xx.x.", h="xoxoxoxo", c="x......." if b == 1 else "........")
+    rock(b, k="x..xx.x.")
+crash(1)
 for b in range(5, 13):
     rock(b, k="x...x.xx" if b % 2 == 0 else "x...x.x.", h="xgogxgog")
 for b in range(13, 15):
-    rock(b, k="x...x...", h="xoxoxoxo")
-D.bar(15, k="x.x.x.x.", s="..x.x.xx", h="x.x.x.x.")
+    rock(b, k="x...x...")
+D.bar(15, k="x.x.x.x.", s="..x.x.xx")
+D.bar(15, h="x.x.x.x.", vel=0.6)
 D.bar(16, step=0.25, s="oooooooo xxxxXXXX", k="x...x...x...x...")
 for b in range(17, 25):
-    rock(b, k="x..xx.x.", h="........", r="xoxoxoxo", c="x......." if b in (17, 21) else "........")
+    # the chorus keeps time on the ride, in quarters and softly
+    D.bar(b, k="x..xx.x.", s="..x...x.")
+    D.bar(b, r="x.o.x.o.", vel=0.5)
+crash(17)
+crash(21, 0.45)
 for b in range(25, 33):
     # two-beat drive: kick on every beat, snare on every offbeat
-    D.bar(b, k="x.x.x.x.", s=".x.x.x.x" if b % 2 else ".o.x.o.x", c="x.x.x.x." if b in (25, 29) else "x.......",
-          h="........")
+    D.bar(b, k="x.x.x.x.", s=".x.x.x.x" if b % 2 else ".o.x.o.x")
+    D.bar(b, h="x.x.x.x.", vel=0.5)
+crash(25)
+crash(29, 0.45)
 for b in range(33, 36):
-    rock(b, k="x..xx.x.", h="xoxoxoxo", c="x......." if b == 33 else "........")
+    rock(b, k="x..xx.x.")
+crash(33, 0.5)
 # turnaround fill back into bar 1
 D.bar(36, step=0.25, k="x.......x.......", s="x.g.x.g.", t1="........xx......", t2="..........xx....",
       t3="............xxXX")
 # small fills at section ends
-D.notes = D.notes  # noqa
 for b in (4, 12, 24, 32):
     D.notes = [x for x in D.notes if not (x["bar"] == b and x["beat"] >= 4)]
     D.bar(b, step=0.25, s="............xxXx" if b != 32 else "............XXXX")
