@@ -1,21 +1,19 @@
 # How this pack's art was made
 
-Generated for bevytris by `scripts/make_character_art.sh`.
+The character sprites were redrawn with ChatGPT's built-in image generation.
+The previous standing sprite served as the reference for the character's
+face, hairstyle, colors, and outfit. Amber's sprite sheet served as a reference
+for linework, shading, and layout.
 
-- Method: hand-supplied hero images
-- Source directory: `/var/folders/rp/3pkr8jjx5276_vpcxyf1c3cw0000gn/T/tmp.pZ5UZbIuBb` (not part of this repository)
-- Background removal: BiRefNet_toonout, via ComfyUI
-- Derived: standing_left is a mirror of standing_right; anything absent above
-  was derived from standing.png by `scripts/make_character_art.sh`.
+One transparent sheet contains the neutral pose, victory pose, defeat pose,
+and cut-in. The game PNGs come from that sheet. The left-facing sprite is
+a horizontal mirror of the right-facing sprite, and the icon is a crop of
+the neutral pose.
 
 ## Licence: this repository's
 
-The characters here are nobody else's. Open-weight image models license
-their *weights*, not their *outputs* — the Fair AI Public License and
-CreativeML OpenRAIL both state that outputs are not covered and that no
-contributor claims rights in them — and only outputs are redistributed.
+## Voice
 
-The voices in `voices/` are a separate matter with separate terms: audio
-generated from a VOICEVOX voice library may be used commercially and
-non-commercially provided the character is credited. See `metadata.json`'s
-`author` field for the credit this pack carries.
+The voice was designed for this character with Irodori-TTS v4.1 Small
+(Q8_0) via speech.cpp. See [dialogue.json](../dialogue.json) for the lines
+and voice description, and [asset credits](../../CREDITS.md) for the model.

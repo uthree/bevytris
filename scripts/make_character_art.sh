@@ -857,10 +857,8 @@ NOTE
 
   cat >> "$note" <<'NOTE'
 
-The voices in `voices/` are a separate matter with separate terms: audio
-generated from a VOICEVOX voice library may be used commercially and
-non-commercially provided the character is credited. See `metadata.json`'s
-`author` field for the credit this pack carries.
+Voice credits are given in the pack's `metadata.json`. See
+[assets/CREDITS.md](../../CREDITS.md) for the shipped packs.
 NOTE
 }
 

@@ -46,76 +46,26 @@ Bevy's bundled default font (a **Fira Mono** subset © Mozilla Foundation,
 
 ## Character packs (`assets/characters/`)
 
-> **A character pack is half ours and half borrowed.** The art is original
-> and carries the repository's Apache-2.0 licence like the code. The
-> *voices* are synthesized from VOICEVOX libraries and must credit the
-> character they came from wherever they are used — that obligation
-> travels with the files. Read this section before reusing anything here.
+Six original character packs ship with the game. Each pack's `SOURCE.md`
+records how its art and voices were made, and its `metadata.json` gives
+the voice credit shown in the picker.
 
-Characters are an optional drop-in folder: a name, portrait art and voice
-clips, all cosmetic. Six ship with the game. Each pack carries its own
-`SOURCE.md` recording where its art came from, and its `metadata.json`
-names the voice it borrowed.
+### Voices — Irodori-TTS
 
-The two halves of a pack answer to different licences, which is the single
-most confusable thing here: **the art is ours, the voices are borrowed.**
+The voices were designed from written descriptions with the
+[Irodori-TTS v4.1 Small][irodori] model by Aratako, using the Q8_0 GGUF
+conversion and [speech.cpp][speechcpp]. Each character's reference voice
+was generated from text with the same model. The game distributes the WAVs.
 
-### Voices — VOICEVOX
+[Dialogue and voice descriptions](characters/dialogue.json) accompany the packs.
 
-Synthesized with **[VOICEVOX](https://voicevox.hiroshiba.jp/)**, a free
-Japanese text-to-speech engine.
+[irodori]: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
+[speechcpp]: https://github.com/nyosegawa/speech.cpp
 
-Audio generated from a VOICEVOX voice library may be used commercially and
-non-commercially **provided the character is credited wherever the audio is
-used**. Each pack writes its credit into `metadata.json`'s `author` field,
-which the character picker displays on screen.
+### Art
 
-| pack | voice |
-| --- | --- |
-| `mint` | `VOICEVOX:四国めたん` |
-| `rosa` | `VOICEVOX:春日部つむぎ` |
-| `amber` | `VOICEVOX:ずんだもん` |
-| `vio` | `VOICEVOX:冥鳴ひまり` |
-| `cobalt` | `VOICEVOX:九州そら` |
-| `ash` | `VOICEVOX:東北きりたん` |
-
-Terms: <https://voicevox.hiroshiba.jp/term/>, and per character via
-`curl "$VOICEVOX_URL/speaker_info?speaker_uuid=..."`, which returns each
-library's own policy text. Some characters attach further conditions — one
-requires prior contact where a company is involved — so a pack that changes
-its voice must re-read them rather than assume.
-
-Note that the engine and the voice libraries themselves are **not**
-redistributed here, and may not be; only audio generated with them.
-
-### Art — original, and under this repository's licence
-
-The six characters — `mint`, `rosa`, `amber`, `vio`, `cobalt` and `ash` —
-are **original designs made for this project**. They depict nobody else's
-characters, so nobody else's terms apply to them, and the art carries the
-repository's own licence. Each pack's `SOURCE.md` records how it was made;
-`scripts/make_characters.sh` holds the cast and can rebuild all of it.
-
-The art is generated with an open-weight image model. That is licensable
-because such models place their conditions on the *weights*, not the
-*outputs* — the Fair AI Public License and CreativeML OpenRAIL both state
-that outputs are not covered and that no contributor claims rights in them
-— and only outputs are redistributed here. (Generated images may not be
-copyrightable in every jurisdiction. That costs this project nothing: it
-needs the right to distribute, not the right to exclude. It does mean the
-art cannot be claimed as anyone's exclusive property.)
-
-Originality was the point rather than an accident. Adopting an existing
-character would have meant working under that character's own terms —
-for the obvious candidates, non-commercial only, with a licence contract
-required otherwise — and pinning the whole repository to that condition
-forever. **Anyone adding a pack that depicts someone else's character
-should set `CHARACTER_DESIGN` when running `make_character_art.sh`**, which
-writes the correct, more restrictive notice into that pack's `SOURCE.md`.
-The terms for the characters whose voices are used here are at
-<https://zunko.jp/guideline.html>; note that they are *not* the same as the
-terms for the voices, which is the easiest thing in this whole area to get
-wrong.
+The art was generated for the project with ChatGPT and carries this
+repository's licence.
 
 The two placeholder packs that used to sit here, `alice` and `bob`, are
 gone: they existed so the loading and layout code had something to point at

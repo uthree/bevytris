@@ -2,8 +2,8 @@
   "schema": 1,
   "display_name": "ヴィオ",
   "ascii_name": "VIO",
-  "flavor": "物静か。長考派。",
-  "author": "VOICEVOX:冥鳴ひまり",
+  "flavor": "物静かな長考派。負けた盤面も、次の一手のために覚えている。",
+  "author": "Irodori-TTS / Aratako",
   "portrait_alpha": 0.11,
-  "voice_gain": 1.0
+  "voice_gain": 0.7
 }

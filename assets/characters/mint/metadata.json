@@ -2,8 +2,8 @@
   "schema": 1,
   "display_name": "ミント",
   "ascii_name": "MINT",
-  "flavor": "落ち着いていて、いつも音楽を聴いている。",
-  "author": "VOICEVOX:四国めたん",
+  "flavor": "落ち着いていて、積むときも頭の中で拍を取っている。",
+  "author": "Irodori-TTS / Aratako",
   "portrait_alpha": 0.11,
-  "voice_gain": 1.0
+  "voice_gain": 0.7
 }

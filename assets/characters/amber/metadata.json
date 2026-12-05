@@ -2,8 +2,8 @@
   "schema": 1,
   "display_name": "アンバー",
   "ascii_name": "AMBER",
-  "flavor": "元気。とにかく速く積む。",
-  "author": "VOICEVOX:ずんだもん",
+  "flavor": "考えるより先に手が動く。ピンチでも手を止めない。",
+  "author": "Irodori-TTS / Aratako",
   "portrait_alpha": 0.11,
-  "voice_gain": 1.0
+  "voice_gain": 0.7
 }
