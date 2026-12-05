@@ -2,8 +2,8 @@
   "schema": 1,
   "display_name": "ローザ",
   "ascii_name": "ROSA",
-  "flavor": "よく喋る。長い髪が自慢。",
-  "author": "VOICEVOX:春日部つむぎ",
+  "flavor": "おしゃべりが好き。勝負中も相手に話しかけて楽しむ。",
+  "author": "Irodori-TTS / Aratako",
   "portrait_alpha": 0.11,
-  "voice_gain": 1.0
+  "voice_gain": 0.7
 }

@@ -6,11 +6,9 @@ abilities. Everything except `metadata.json` is optional, and a pack with only
 a `metadata.json` must still load.
 
 Six ship with the game — `mint`, `rosa`, `amber`, `vio`, `cobalt` and `ash`.
-`scripts/make_characters.sh` holds the whole cast (designs, prompts, voice
-assignments) and rebuilds any of it. Their art is original and carries the
-repository's licence; their voices are borrowed from VOICEVOX and credited.
-See [`../CREDITS.md`](../CREDITS.md), and read it before adding a pack of
-your own — the two halves answer to different terms.
+Their [dialogue and voice descriptions](dialogue.json) are used to
+synthesize the Japanese voice clips with Irodori-TTS. For credits, see
+[assets/CREDITS.md](../CREDITS.md).
 
 Each pack is one directory under `assets/characters/`:
 
@@ -42,8 +40,8 @@ beginning with `.` are skipped as hidden.
   "schema": 1,
   "display_name": "ミント",
   "ascii_name": "MINT",
-  "flavor": "落ち着いていて、いつも音楽を聴いている。",
-  "author": "VOICEVOX:四国めたん",
+  "flavor": "落ち着いていて、積むときも頭の中で拍を取っている。",
+  "author": "Irodori-TTS / Aratako",
   "portrait_alpha": 0.11,
   "voice_gain": 1.0
 }
@@ -55,7 +53,7 @@ beginning with `.` are skipped as hidden.
 | `display_name` | Shown in game. May be non-ASCII — every shipped pack is, which is what exercises the Japanese font path. |
 | `ascii_name` | ASCII fallback for the 8x8 pixel font. Max 24 characters. |
 | `flavor` | One-line flavour text. |
-| `author` | Shown in the picker under the focused character. This is where a pack states the credit it owes, which is why every shipped pack puts its VOICEVOX line here. |
+| `author` | Voice or creator credit shown in the picker under the focused character. |
 | `portrait_alpha` | Opacity of the standing portrait behind the board. Clamped to `0.05..0.45`. **Dense art wants far less than the 0.20 default** — see below. |
 | `voice_gain` | Per-character volume multiplier for the voice clips. Clamped to `0.2..2.0`. |
 
@@ -143,10 +141,11 @@ background included.
 
 ## Voice kinds
 
-Filenames are fixed. Anything else in `voices/` is ignored. A missing file just
-means that event has no line.
+Filenames are fixed. Anything else in `voices/` is ignored. A missing file
+skips that line or uses a fallback where available. The dialogue below
+gives examples. For the shipped cast, see [dialogue.json](dialogue.json).
 
-| file | when | English | Japanese |
+| file | when | English example | Japanese example |
 | --- | --- | --- | --- |
 | `select.wav` | confirmed in the picker | Leave it to me | まかせて |
 | `ready.wav` | the countdown before a round | Here we go | いくよー |
@@ -199,76 +198,34 @@ Mono 16-bit little-endian PCM in a RIFF/WAVE container. That is what the
 `wav` feature of Bevy's audio backend decodes. Anything else — MP3, IEEE
 float samples, an AIFF container with a `.wav` extension — will not play.
 
-Sample rate is up to you; the dummy packs are 24 kHz.
+Sample rate is up to you. The shipped packs use 48 kHz.
 
 Beware of padding chunks. macOS `say`, for one, writes a `JUNK` block before
 `fmt `, which is legal RIFF and is skipped correctly by the decoder — but it
 does mean `fmt ` is not at byte 12. Do not hand-write a parser that assumes
 it is.
 
-### Synthesising with VOICEVOX
+## Rebuilding the shipped voices
 
-[VOICEVOX](https://voicevox.hiroshiba.jp/) is a free Japanese text-to-speech
-engine, and it is what the dummy packs are voiced with. It runs as a local
-HTTP server — start `VOICEVOX.app`, or
-
-```sh
-docker run --rm -p 50021:50021 voicevox/voicevox_engine:cpu-latest
-```
-
-Two calls per clip. `/audio_query` turns text into a prosody document,
-`/synthesis` renders it, and the result is already the exact WAV format
-above:
+Install [speech.cpp 0.12.0](https://github.com/nyosegawa/speech.cpp/releases/tag/v0.12.0)
+and put `speech` on your PATH. It fetches the Irodori-TTS v4.1 Small
+Q8_0 model on first use. Run from the repository root with `uv`:
 
 ```sh
-curl -s -G --data-urlencode "text=いくよー" --data-urlencode "speaker=3" \
-  -X POST http://127.0.0.1:50021/audio_query -o q.json
-curl -s -X POST -H 'Content-Type: application/json' --data-binary @q.json \
-  "http://127.0.0.1:50021/synthesis?speaker=3" -o ready.wav
+uv run --no-project scripts/make_character_voices.py --output ./voice-preview
+uv run --no-project scripts/make_character_voices.py --output ./voice-preview --install
 ```
 
-`speaker` is a *style* id, not a character id — one character usually has
-several. `curl -s http://127.0.0.1:50021/speakers` lists every one.
-
-**Credit is not optional.** Audio generated from a VOICEVOX voice library
-may be used commercially and non-commercially, but only if the character is
-named wherever it is used — `VOICEVOX:ずんだもん`, and one line per character
-you used. Put it in `metadata.json`'s `author` field: the picker shows that
-under the focused character, so the credit ships with the pack instead of
-depending on somebody remembering to write it down elsewhere.
-
-The precise terms differ per character. Read the one you are using:
-`curl -s "http://127.0.0.1:50021/speaker_info?speaker_uuid=<uuid>" | jq -r .policy`
-prints it, and the character's page under
-<https://voicevox.hiroshiba.jp/> links the full document. A few characters
-add conditions — 青山龍星, for instance, requires prior contact if a company
-is involved.
+The first command stages WAVs. The second installs a complete set of staged
+clips and updates the pack metadata. Use a fresh staging folder after changing
+a voice description or its reference text. Use `--character amber` to select
+one pack, or add `--cue win --force` to re-render a staged clip.
 
 ## Art notes
 
 Standing art is 512x1024 and cut-in art is 1024x512. Both are PNG with an
 alpha channel. Keep the character roughly centred horizontally in the standing
-art; the board is drawn over the middle of it.
-
-## Rebuilding the cast
-
-`scripts/make_characters.sh` holds all six — their designs, prompts, voice
-assignments and flavour text — and rebuilds any of them:
-
-```sh
-scripts/make_characters.sh              # everything
-scripts/make_characters.sh mint rosa    # just those
-scripts/make_characters.sh --voices     # voices and metadata only
-scripts/make_characters.sh --art        # art only
-```
-
-It needs a VOICEVOX ENGINE for the voices (it starts the one inside
-`VOICEVOX.app` if it finds one, or set `VOICEVOX_URL`), a ComfyUI for the art
-(`COMFYUI_URL`), and macOS `sips` to fit the images. Anything missing is
-reported and skipped rather than failed.
-
-Do not hand-edit a pack — edit the script. A pack is derived output, and the
-only copy of *why* a character looks the way it does is in there.
+art. See each shipped pack's `SOURCE.md` for its generation method.
 
 ## Testing the loader
 

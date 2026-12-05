@@ -157,12 +157,8 @@ Settings are stored as RON at the platform config directory, e.g.
 See [assets/CREDITS.md](assets/CREDITS.md) for full details.
 
 - **Code**: licensed under [Apache-2.0](LICENSE).
-- **Characters** (`assets/characters/`): six original designs — MINT, ROSA,
-  AMBER, VIO, COBALT and ASH. Their art is generated for this project and
-  carries the repository's licence. Their **voices are not ours**: they are
-  synthesized with [VOICEVOX](https://voicevox.hiroshiba.jp/) and each pack
-  credits the voice it borrowed in its own `metadata.json`, which the picker
-  shows on screen. See [assets/CREDITS.md](assets/CREDITS.md).
+- **Characters** (`assets/characters/`): six original designs, with
+  Japanese voices generated using Irodori-TTS.
 - **Music and sound effects** (`assets/music/`, `assets/sfx/`): made for
   this project with Auris Studio, under the repository's licence.
 - **Background art**: ["Space Background"](https://opengameart.org/content/space-background-1)

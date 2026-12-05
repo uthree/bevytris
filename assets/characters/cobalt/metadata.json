@@ -2,8 +2,8 @@
   "schema": 1,
   "display_name": "コバルト",
   "ascii_name": "COBALT",
-  "flavor": "マイペース。マフラーは一年中。",
-  "author": "VOICEVOX:九州そら",
+  "flavor": "急かされても自分のペース。マフラーは年中巻いている。",
+  "author": "Irodori-TTS / Aratako",
   "portrait_alpha": 0.11,
-  "voice_gain": 1.0
+  "voice_gain": 0.7
 }

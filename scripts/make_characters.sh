@@ -17,10 +17,7 @@
 #   their conditions on the weights rather than the outputs, so the art
 #   carries this repository's own licence.
 #
-#   The *voices* are borrowed and credited. Audio generated from a VOICEVOX
-#   voice library may be used commercially and non-commercially provided the
-#   character is named wherever the audio is used, so each pack writes its
-#   credit into metadata.json's `author`, which the picker shows on screen.
+#   The shipped voices are generated with Irodori-TTS from dialogue.json.
 #   See assets/CREDITS.md.
 #
 # DESIGN RULES, AND WHY
@@ -46,10 +43,8 @@
 #   scripts/make_characters.sh --art        art only
 #
 # REQUIREMENTS
-#   A VOICEVOX ENGINE for the voices (started automatically if VOICEVOX.app
-#   is installed; $VOICEVOX_URL to point elsewhere), a ComfyUI for the art
-#   ($COMFYUI_URL), and macOS `sips` to fit the images. Missing pieces are
-#   reported and skipped rather than failed.
+#   uv and speech.cpp for voices (SPEECH_COMMAND can name the executable),
+#   and ComfyUI (COMFYUI_URL) with macOS sips for the art workflow.
 #
 set -euo pipefail
 
@@ -63,7 +58,6 @@ while [ -L "$self" ]; do
 done
 SCRIPT_DIR="$(cd "$(dirname "$self")" && pwd -P)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
-CHARACTERS_DIR="$REPO_ROOT/assets/characters"
 
 if [ ! -f "$REPO_ROOT/Cargo.toml" ] || [ ! -d "$REPO_ROOT/assets" ]; then
   echo "make_characters.sh: $REPO_ROOT does not look like the bevytris repo" >&2
@@ -73,10 +67,7 @@ fi
 # ---------------------------------------------------------------------------
 # The cast
 #
-# id|ascii|display|flavor|voice-name|style-id|design|defeat
-#
-# `style-id` is a VOICEVOX *style*, not a character — one character usually
-# has several. `curl $VOICEVOX_URL/speakers` lists them all.
+# id|design|defeat
 #
 # `defeat` is what losing does to them, and it is per-character for the same
 # reason the accessories are: each of these six is identified by exactly one
@@ -86,12 +77,12 @@ fi
 # been undressed, and the cast is drawn as children.
 # ---------------------------------------------------------------------------
 CAST='
-mint|MINT|ミント|落ち着いていて、いつも音楽を聴いている。|四国めたん|2|teal hair, short bob cut, blunt bangs, aqua eyes, white headphones, white long sleeve shirt, teal skirt, teal and white two tone color scheme|white headphones slipped down around her neck, messy hair, dust smudge on cheek
-rosa|ROSA|ローザ|よく喋る。長い髪が自慢。|春日部つむぎ|8|magenta hair, very long low twintails, pink eyes, single red hair ribbon, white blouse, magenta vest, magenta skirt, magenta and white two tone color scheme|red hair ribbon untied and coming loose, messy hair, dust smudge on cheek
-amber|AMBER|アンバー|元気。とにかく速く積む。|ずんだもん|3|orange hair, high side ponytail, amber eyes, goggles on forehead, white tee shirt, orange overalls, orange and white two tone color scheme|goggles knocked askew, messy hair, dust smudge on cheek, wrinkled overalls
-vio|VIO|ヴィオ|物静か。長考派。|冥鳴ひまり|14|purple hair, long straight hair, violet eyes, plain hooded cape, hood down, white dress, plain purple cape, purple and white two tone color scheme|hood fallen back off her head, messy hair, dust smudge on cheek, rumpled cape
-cobalt|COBALT|コバルト|マイペース。マフラーは一年中。|九州そら|16|dark blue hair, short messy hair, blue eyes, long white scarf, navy blue hoodie, white shirt, navy blue and white two tone color scheme|long scarf unravelled and trailing loose, messy hair, dust smudge on cheek
-ash|ASH|アッシュ|無口。表情は読めない。|東北きりたん|108|white hair, short bob cut, hair clip, grey eyes, grey hoodie, white skirt, white and grey clothes, monochrome color scheme|hair clip fallen out, messy hair over one eye, dust smudge on cheek
+mint|teal hair, short bob cut, blunt bangs, aqua eyes, white headphones, white long sleeve shirt, teal skirt, teal and white two tone color scheme|white headphones slipped down around her neck, messy hair, dust smudge on cheek
+rosa|magenta hair, very long low twintails, pink eyes, single red hair ribbon, white blouse, magenta vest, magenta skirt, magenta and white two tone color scheme|red hair ribbon untied and coming loose, messy hair, dust smudge on cheek
+amber|orange hair, high side ponytail, amber eyes, goggles on forehead, white tee shirt, orange overalls, orange and white two tone color scheme|goggles knocked askew, messy hair, dust smudge on cheek, wrinkled overalls
+vio|purple hair, long straight hair, violet eyes, plain hooded cape, hood down, white dress, plain purple cape, purple and white two tone color scheme|hood fallen back off her head, messy hair, dust smudge on cheek, rumpled cape
+cobalt|dark blue hair, short messy hair, blue eyes, long white scarf, navy blue hoodie, white shirt, navy blue and white two tone color scheme|long scarf unravelled and trailing loose, messy hair, dust smudge on cheek
+ash|white hair, short bob cut, hair clip, grey eyes, grey hoodie, white skirt, white and grey clothes, monochrome color scheme|hair clip fallen out, messy hair over one eye, dust smudge on cheek
 '
 
 # ---------------------------------------------------------------------------
@@ -184,137 +175,9 @@ seed_for() {
   echo "$SEED"
 }
 
-# ---------------------------------------------------------------------------
-# Voice lines — one per VoiceKind the game knows about, plus the numbers.
-# Adding a kind in src/character.rs means adding a line here.
-# ---------------------------------------------------------------------------
-VOICE_LINES='
-select|まかせて
-ready|いくよー
-clear|いいね
-tetris|テトリス！
-tspin|ティースピン！
-perfect_clear|パーフェクトクリア！
-combo|コンボ！
-attack|くらえー
-counter|そうはさせない！
-damage|いたっ
-damage_heavy|うわ、多い！
-pinch|まずい、まずい
-zone_ready|ゾーン、いけるよ
-zone_start|ゾーン、発動
-zone_finish|どうだった
-win|わたしの勝ち！
-lose|そんなー
-'
-
-COUNT_LINES='
-1|いち
-2|に
-3|さん
-4|よん
-5|ご
-6|ろく
-7|なな
-8|はち
-9|きゅう
-10|じゅう
-11|じゅういち
-12|じゅうに
-13|じゅうさん
-14|じゅうよん
-15|じゅうご
-16|じゅうろく
-17|じゅうなな
-18|じゅうはち
-19|じゅうきゅう
-20|にじゅう
-'
-
-# ---------------------------------------------------------------------------
-# Engines
-# ---------------------------------------------------------------------------
-VOICEVOX_URL="${VOICEVOX_URL:-http://127.0.0.1:50021}"
-VOICEVOX_BUNDLED='/Applications/VOICEVOX.app/Contents/Resources/vv-engine/run'
-VOICEVOX_PID=''
 COMFYUI_URL="${COMFYUI_URL:-http://127.0.0.1:8188}"
-
-stop_engine() {
-  if [ -n "$VOICEVOX_PID" ]; then
-    kill "$VOICEVOX_PID" 2>/dev/null || true
-    wait "$VOICEVOX_PID" 2>/dev/null || true
-    VOICEVOX_PID=''
-  fi
-}
-trap stop_engine EXIT
-
-voicevox_up() { curl -sS -m 3 "$VOICEVOX_URL/version" >/dev/null 2>&1; }
+SPEECH_COMMAND="${SPEECH_COMMAND:-speech}"
 comfyui_up() { curl -sS -m 5 "$COMFYUI_URL/system_stats" >/dev/null 2>&1; }
-
-start_voicevox() {
-  voicevox_up && return 0
-  [ -x "$VOICEVOX_BUNDLED" ] || return 1
-  echo "VOICEVOX ENGINE: starting the one bundled with VOICEVOX.app"
-  "$VOICEVOX_BUNDLED" --host 127.0.0.1 --port 50021 >/dev/null 2>&1 &
-  VOICEVOX_PID=$!
-  local i
-  for i in $(seq 1 60); do
-    voicevox_up && return 0
-    kill -0 "$VOICEVOX_PID" 2>/dev/null || { VOICEVOX_PID=''; return 1; }
-    sleep 1
-  done
-  stop_engine
-  return 1
-}
-
-# speak <style-id> <text> <outfile>
-speak() {
-  local style="$1" line="$2" out="$3" query="$3.query.json"
-  curl -sS -f -m 30 -G --data-urlencode "text=$line" --data-urlencode "speaker=$style" \
-    -X POST "$VOICEVOX_URL/audio_query" -o "$query"
-  curl -sS -f -m 60 -X POST -H 'Content-Type: application/json' --data-binary "@$query" \
-    "$VOICEVOX_URL/synthesis?speaker=$style" -o "$out"
-  /bin/rm -f "$query"
-}
-
-# ---------------------------------------------------------------------------
-# Building one character
-# ---------------------------------------------------------------------------
-build_voices() {
-  local id="$1" style="$2" voice_name="$3" display="$4" ascii="$5" flavor="$6"
-  local dir="$CHARACTERS_DIR/$id"
-  mkdir -p "$dir/voices"
-
-  # portrait_alpha well under the 0.20 default, because these are dense
-  # illustrations rather than the sparse placeholder shapes that default was
-  # chosen against. The portrait is drawn through `emissive(.., 1.15)`, which
-  # pushes it into HDR so it does not read as grey next to the bloom-boosted
-  # background scenes — and white clothing pushed into HDR blooms. Four of
-  # these six wear white, so at 0.20 the character competes with the falling
-  # piece for attention and wins.
-  cat > "$dir/metadata.json" <<JSON
-{
-  "schema": 1,
-  "display_name": "$display",
-  "ascii_name": "$ascii",
-  "flavor": "$flavor",
-  "author": "VOICEVOX:$voice_name",
-  "portrait_alpha": 0.11,
-  "voice_gain": 1.0
-}
-JSON
-
-  local kind text
-  echo "$VOICE_LINES" | while IFS='|' read -r kind text; do
-    [ -n "$kind" ] || continue
-    speak "$style" "$text" "$dir/voices/$kind.wav"
-  done
-  echo "$COUNT_LINES" | while IFS='|' read -r kind text; do
-    [ -n "$kind" ] || continue
-    speak "$style" "$text" "$(printf '%s/voices/count_%02d.wav' "$dir" "$kind")"
-  done
-  echo "    metadata.json + $(find "$dir/voices" -name '*.wav' | wc -l | tr -d ' ') voices ($voice_name)"
-}
 
 build_art() {
   local id="$1" design="$2" defeat="$3"
@@ -344,9 +207,8 @@ main() {
   esac
   local want="$*"
 
-  if [ "$do_voices" -eq 1 ] && ! start_voicevox; then
-    echo "make_characters.sh: no VOICEVOX ENGINE at $VOICEVOX_URL — skipping voices."
-    echo "  Open VOICEVOX.app, or: docker run --rm -p 50021:50021 voicevox/voicevox_engine:cpu-latest"
+  if [ "$do_voices" -eq 1 ] && { ! command -v uv >/dev/null || ! command -v "$SPEECH_COMMAND" >/dev/null; }; then
+    echo "make_characters.sh: uv or speech.cpp is missing — skipping voices."
     do_voices=0
   fi
   if [ "$do_art" -eq 1 ] && ! comfyui_up; then
@@ -359,16 +221,24 @@ main() {
     exit 0
   fi
 
-  local id ascii display flavor voice_name style design defeat
-  echo "$CAST" | while IFS='|' read -r id ascii display flavor voice_name style design defeat; do
-    [ -n "$id" ] || continue
-    if [ -n "$want" ] && ! echo " $want " | grep -q " $id "; then continue; fi
-    echo "--- $id ($ascii)"
-    [ "$do_art" -eq 1 ] && build_art "$id" "$design" "$defeat"
-    [ "$do_voices" -eq 1 ] && build_voices "$id" "$style" "$voice_name" "$display" "$ascii" "$flavor"
-  done
-  echo
-  echo "Committed assets. Their licence is not the code's — see assets/CREDITS.md."
+  if [ "$do_art" -eq 1 ]; then
+    local id design defeat
+    while IFS='|' read -r id design defeat; do
+      [ -n "$id" ] || continue
+      if [ -n "$want" ] && ! echo " $want " | grep -q " $id "; then continue; fi
+      echo "--- $id"
+      build_art "$id" "$design" "$defeat"
+    done <<<"$CAST"
+  fi
+
+  if [ "$do_voices" -eq 1 ]; then
+    local -a voice_args=(--install --speech "$SPEECH_COMMAND")
+    local character
+    for character in "$@"; do
+      voice_args+=(--character "$character")
+    done
+    uv run --no-project "$SCRIPT_DIR/make_character_voices.py" "${voice_args[@]}"
+  fi
 }
 
 main "$@"

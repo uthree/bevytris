@@ -2,8 +2,8 @@
   "schema": 1,
   "display_name": "アッシュ",
   "ascii_name": "ASH",
-  "flavor": "無口。表情は読めない。",
-  "author": "VOICEVOX:東北きりたん",
+  "flavor": "口数は少ない。いい手を打てたときだけ、少し顔がゆるむ。",
+  "author": "Irodori-TTS / Aratako",
   "portrait_alpha": 0.11,
-  "voice_gain": 1.0
+  "voice_gain": 0.7
 }
