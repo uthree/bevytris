@@ -79,7 +79,7 @@ A guideline-flavored Tetris clone written in Rust with [Bevy Engine](https://bev
   kind of scene, one of which is picked at random each time: rock and
   electronic battle themes for versus, lo-fi and bossa loops for solo and
   sprint, ambient pieces for zen (and pulsing ones once its gravity tops
-  out), city-pop and chiptune themes for the menus, and brass fanfares for
+  out), quiet ambient themes for the menus, and brass fanfares for
   the results. Each loops seamlessly; the MUSIC room plays any of them with the
   piano roll of its score filling the screen. See [docs/music.md](docs/music.md)
 - **Audio** — CC0 8-bit sound effects by Juhani Junkala; combo chimes climb

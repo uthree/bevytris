@@ -5,8 +5,8 @@ Vorbis file in `assets/music/` with a JSON sidecar beside it.
 
 | File | Plays in | Title | Style |
 | --- | --- | --- | --- |
-| `title` | title screen and menus | Morning Stack | city pop, D major, 104 BPM, 16-bar loop |
-| `title_b` | title screen and menus | Pocket Arcade | chiptune, C major, 132 BPM, 16-bar loop |
+| `title` | title screen and menus | First Light | quiet ambient (pad, guitar harmonics, vibraphone), D major, 72 BPM, 24-bar loop |
+| `title_b` | title screen and menus | Snowfield | quiet ambient (muted-mallet ostinato, strings, piano), F major, 84 BPM, 24-bar loop |
 | `solo` | single play and sprint | Quiet Columns | lo-fi hip-hop, F major, 80 BPM, swung, 24-bar loop |
 | `solo_b` | single play and sprint | Window Seat | bossa nova, G major, 124 BPM, 32-bar loop |
 | `zen` | zen | Still Water | ambient, Eb major, 64 BPM, 32-bar loop |
@@ -70,7 +70,7 @@ scores stay the source of truth.
 Each piece is mastered for its scene rather than to one level. Measured on
 the shipped Ogg files (integrated loudness, sample peak): versus -14.8 LUFS /
 -1.7 dBFS, versus_b -14.7 / -1.7, result -15.4 / -1.0, result_b -15.9 /
--3.1, title -16.4 / -0.7, title_b -15.9 / -1.2, solo -17.6 / -0.8, solo_b
+-3.1, title -19.6 / -6.9, title_b -18.8 / -1.0, solo -17.6 / -0.8, solo_b
 -16.6 / -3.0, zen peak -17.7 / -2.1, zen_peak_b -17.3 / -1.3, zen -18.3 /
 -3.7, zen_b -18.3 / -5.2. The renders are limited to -1 dBTP;
 Vorbis encoding lets a few peaks rise by up to 0.3 dB.

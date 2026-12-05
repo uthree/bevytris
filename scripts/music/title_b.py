@@ -1,74 +1,59 @@
-"""TITLE B "Pocket Arcade" — the second menu piece. C major, 132 BPM,
-16-bar loop (29.1 s). Chiptune: a square-wave tune over a fast arpeggio,
-an octave-jumping bass and a small electronic kit.
+"""TITLE B "Snowfield" — the second menu piece. F major, 84 BPM, 24-bar
+loop (68.6 s). Quiet and minimal: a soft muted-mallet ostinato in eighths,
+a string pad and a contrabass under it, and a few piano notes from bar 9.
 
-A(1-8) -> B(9-16, turning on G back into bar 1).
+Ostinato(1-8) -> Piano(9-16) -> Piano 2(17-24, turning on C back into
+bar 1). One chord per two bars.
 """
-from lib import Song, P
+from lib import Song
 
-s = Song("title_b", 132, 16, "chiptune")
-s.section(1, 8, "A", "C major", ["I", "vi", "IV", "V", "I", "vi", "ii7", "V"])
-s.section(9, 8, "B", "C major", ["IV", "V", "iii", "vi", "IV", "V", "I", "V"])
+s = Song("title_b", 84, 24, "ambient")
+PLAN = ["Fmaj7", "Dm7", "Bbmaj7", "Gm7", "Fmaj7", "Am7", "Bbmaj7", "Gm7", "Dm7", "Am7", "Bbmaj7", "C"]
+RN = {"Fmaj7": "Imaj7", "Dm7": "vi7", "Bbmaj7": "IVmaj7", "Gm7": "ii7", "Am7": "iii7", "C": "V"}
+pairs = [RN[c] for c in PLAN for _ in range(2)]
+s.section(1, 8, "Ostinato", "F major", pairs[:8])
+s.section(9, 8, "Piano", "F major", pairs[8:16])
+s.section(17, 8, "Piano 2", "F major", pairs[16:])
 
-s.ret("Room", [("auris.fx.reverb", dict(room_size=0.3, damping=0.6, mix=1.0, pre_delay_ms=8)),
-               ("auris.fx.eq", dict(hp_enabled=1, hp_freq=300))], gain=-8)
-s.ret("Echo", [("auris.fx.delay", dict(sync=5, feedback=0.25, damping_hz=6000, mix=1.0)),
-               ("auris.fx.eq", dict(hp_enabled=1, hp_freq=400))], gain=-10)
+s.ret("Hall", [("auris.fx.reverb", dict(room_size=0.8, damping=0.6, mix=1.0, pre_delay_ms=25)),
+               ("auris.fx.eq", dict(hp_enabled=1, hp_freq=220))], gain=-3)
 
-lead = s.track("Lead", "Chiptune", gain=-1, pan=0.05, sends=[("Echo", -4), ("Room", -10)])
-arp = s.track("Arp", "Chiptune", gain=-1, pan=-0.3, sends=[("Room", -10)],
-              fx=[("auris.fx.eq", dict(hp_enabled=1, hp_freq=250, lp_enabled=1, lp_freq=6000))])
-bass = s.track("Bass", "Synth Bass", gain=-2, preset="synth_bass_tight")
-drums = s.track("Drums", "Electro Kit", kind="drum", gain=-5, sends=[("Room", -14)])
-s.master_fx = [("auris.fx.compressor", dict(threshold_db=-14, ratio=1.8, attack_ms=20, release_ms=150, knee_db=8)),
-               ("auris.fx.limiter", dict(input_db=4, ceiling_db=-1.0, release_ms=100))]
+HUM = dict(humanize=0.3)
+mallet = s.track("Mallet", "Muted mallet", gain=0, pan=-0.15, perf=HUM, sends=[("Hall", -6)])
+strings = s.track("Strings", "String section", gain=-7, sends=[("Hall", -5)],
+                  fx=[("auris.fx.eq", dict(hp_enabled=1, hp_freq=150))])
+bass = s.track("Bass", "Contrabass", gain=-2, sends=[("Hall", -10)])
+piano = s.track("Piano", "Grand piano", gain=8, pan=0.15, perf=HUM, sends=[("Hall", -3)])
+s.master_fx = [("auris.fx.limiter", dict(input_db=4, ceiling_db=-1.0, release_ms=300))]
 
-PLAN = ["C", "Am", "F", "G", "C", "Am", "Dm7", "G", "F", "G", "Em", "Am", "F", "G", "C", "G"]
-ARP = {"C": "C4 E4 G4 C5", "Am": "A3 C4 E4 A4", "F": "A3 C4 F4 A4", "G": "B3 D4 G4 B4",
-       "Dm7": "A3 C4 D4 F4", "Em": "B3 E4 G4 B4"}
-ROOT = {"C": "C2", "Am": "A1", "F": "F1", "G": "G1", "Dm7": "D2", "Em": "E2"}
-ORDER = [0, 1, 2, 3, 2, 1, 2, 3]
+# the ostinato: low, top, middle, top, as eighths
+OST = {"Fmaj7": "F4 A4 E5", "Dm7": "D4 F4 C5", "Bbmaj7": "Bb3 D4 A4", "Gm7": "G3 Bb3 F4",
+       "Am7": "A3 C4 G4", "C": "C4 E4 G4"}
+PAD = {"Fmaj7": "A3 C4 E4", "Dm7": "F3 A3 C4", "Bbmaj7": "D3 F3 A3", "Gm7": "F3 Bb3 D4",
+       "Am7": "G3 C4 E4", "C": "G3 C4 E4"}
+ROOT = {"Fmaj7": "F2", "Dm7": "D2", "Bbmaj7": "Bb1", "Gm7": "G1", "Am7": "A1", "C": "C2"}
 for i, ch in enumerate(PLAN):
-    bar = 1 + i
-    notes = ARP[ch].split()
-    for k in range(16):
-        arp.part.n(bar, 1 + k * 0.25, 0.2, notes[ORDER[k % 8]], 0.6 if k % 4 == 0 else 0.45)
-    r = P(ROOT[ch])
-    for k in range(8):
-        bass.part.n(bar, 1 + k * 0.5, 0.4, r + (12 if k % 2 else 0), 0.85 if k % 2 == 0 else 0.7)
+    bar = 1 + 2 * i
+    lo, mid, top = OST[ch].split()
+    for k, p in enumerate([lo, top, mid, top] * 4):
+        b, beat = (bar, 1 + k * 0.5) if k < 8 else (bar + 1, 1 + (k - 8) * 0.5)
+        mallet.part.n(b, beat, 0.5, p, 0.5 if k % 4 == 0 else 0.38)
+    strings.part.chord(bar, 1, 8, PAD[ch], 0.4 if bar < 9 else 0.48)
+    bass.part.n(bar, 1, 8, ROOT[ch], 0.45)
 
-# --- lead (hand-written tune) ----------------------------------------------------------
-L = lead.part
-A1 = "E5/.5 G5/.5 C6/.5 G5/.5 E5/.5 G5/.5 C6/1"
+# --- piano (hand-written tune), from bar 9 -----------------------------------------------
 TUNE = [
-    A1,
-    "B5/.5 A5/.5 E5/1 A5/.5 B5/.5 C6/1",
-    "A5/.5 F5/.5 C5/.5 F5/.5 A5/.5 C6/.5 F6/1",
-    "E6/.5 D6/.5 B5/1 G5/1 r/1",
-    A1,
-    "B5/.5 A5/.5 E5/1 C6/.5 D6/.5 E6/1",
-    "F6/.5 E6/.5 D6/.5 C6/.5 A5/1 F5/1",
-    "G5/1 B5/.5 D6/.5 G6/1 r/1",
-    "A5/1.5 G5/.5 F5/1 C6/1",
-    "B5/1.5 A5/.5 G5/1 D6/1",
-    "E6/1 D6/.5 B5/.5 G5/1 B5/1",
-    "C6/2 A5/1 E5/1",
-    "F5/.5 A5/.5 C6/.5 F6/.5 E6/1 C6/1",
-    "D6/.5 B5/.5 G5/.5 B5/.5 D6/1 G6/1",
-    "E6/1.5 D6/.5 C6/1 G5/1",
-    "D6/.5 C6/.5 B5/.5 A5/.5 G5/.5 F5/.5 D5/1",
+    "r/2 F5/1 A5/1", "C6/4",
+    "r/2 E5/1 G5/1", "C6/2 A5/2",
+    "r/2 D6/1 C6/1", "A5/3 r/1",
+    "r/2 Bb5/1 A5/1", "F5/2 G5/2",
+    "r/2 A5/1 G5/1", "E5/4",
+    "r/2 C6/1 G5/1", "E5/4",
+    "r/2 F5/1 D6/1", "C6/3 r/1",
+    "r/2 G5/1 E5/1", "C5/2 r/2",
 ]
 for i, t in enumerate(TUNE):
-    L.line(1 + i, 1, t, vel=0.8 if i < 8 else 0.85, gate=0.9)
-
-# --- drums ----------------------------------------------------------------------------
-D = drums.part
-for b in range(1, 17):
-    D.bar(b, k="x...x.x." if b % 2 else "x...x...", s="..x...x.", oh=".x.x.x.x",
-          c="x......." if b in (1, 9) else "........")
-for b in (8, 16):
-    D.notes = [x for x in D.notes if not (x["bar"] == b and x["beat"] >= 4 and x["pitch"] == 38)]
-    D.bar(b, step=0.25, s="............xxXX")
+    piano.part.line(9 + i, 1, t, vel=0.55 if i < 8 else 0.6)
 
 if __name__ == "__main__":
     import sys

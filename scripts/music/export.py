@@ -10,13 +10,13 @@ from lib import AURIS
 SR = 48000
 META = {
     # name: (title, tonic pitch class, minor?, intro_bars)
-    "title": ("Morning Stack", 2, False, 0),
+    "title": ("First Light", 2, False, 0),
     "solo": ("Quiet Columns", 5, False, 0),
     "zen": ("Still Water", 3, False, 0),
     "zen_peak": ("Weightless", 1, False, 0),
     "versus": ("Overdrive Duel", 4, True, 0),
     "result": ("Afterglow", 10, False, 2),
-    "title_b": ("Pocket Arcade", 0, False, 0),
+    "title_b": ("Snowfield", 5, False, 0),
     "solo_b": ("Window Seat", 7, False, 0),
     "zen_b": ("Paper Lanterns", 9, False, 0),
     "zen_peak_b": ("Orbit", 4, False, 0),
