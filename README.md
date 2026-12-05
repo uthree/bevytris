@@ -2,6 +2,9 @@
 
 A guideline-flavored Tetris clone written in Rust with [Bevy Engine](https://bevy.org) 0.19.
 
+[Play in your browser](https://uthree.github.io/bevytris/) with WebGPU and a keyboard or gamepad.
+See [the web build instructions](docs/web.md) to run it locally.
+
 ![title screen](docs/screenshot.png)
 
 ## Features

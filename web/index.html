@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BEVYTRIS</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { background: #050710; color: #e1edf8; font: 16px system-ui, sans-serif; }
+    main { position: relative; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #launcher {
+      position: absolute; inset: 0; display: grid; place-content: center;
+      justify-items: center; padding: 24px; text-align: center;
+    }
+    #launcher[hidden] { display: none; }
+    h1 { margin: 0 0 24px; letter-spacing: .12em; color: #58dcff; }
+    button {
+      padding: 10px 30px; border: 1px solid #58dcff; border-radius: 4px;
+      background: #132533; color: inherit; font: inherit; cursor: pointer;
+    }
+    #status { min-height: 1.5em; margin: 12px 0 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="game" tabindex="0" aria-label="BEVYTRIS game"></canvas>
+    <div id="launcher">
+      <h1>BEVYTRIS</h1>
+      <button id="play" type="button">Play</button>
+      <p id="status" role="status">Keyboard and gamepad supported.</p>
+      <noscript>Enable JavaScript to play.</noscript>
+    </div>
+  </main>
+  <script type="module" src="./play.js"></script>
+</body>
+</html>

@@ -207,6 +207,7 @@ impl Pcm {
 }
 
 /// Decode a whole file into interleaved stereo.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn decode(source: &AudioSource) -> Vec<f32> {
     let decoder = source.decoder();
     let channels = decoder.channels().get() as usize;
@@ -526,6 +527,7 @@ pub struct MusicDebug(pub bool);
 struct MusicDebugText;
 
 /// The files, until each has been loaded and handed to a decoder thread.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Resource, Default)]
 struct PendingFiles(Vec<(Track, Handle<AudioSource>)>);
 
@@ -548,9 +550,8 @@ impl Plugin for MusicPlugin {
             Ok("1") | Ok("true")
         );
         app.insert_resource(MusicDebug(debug));
-        app.init_resource::<PendingFiles>()
-            .add_audio_source::<MusicStream>()
-            .add_systems(Startup, (load_files, start_stream))
+        app.add_audio_source::<MusicStream>()
+            .add_systems(Startup, start_stream)
             .add_systems(
                 Update,
                 (
@@ -558,6 +559,9 @@ impl Plugin for MusicPlugin {
                     (choose_track, announce_track, music_debug).chain(),
                 ),
             );
+        #[cfg(not(target_arch = "wasm32"))]
+        app.init_resource::<PendingFiles>()
+            .add_systems(Startup, load_files);
     }
 }
 
@@ -565,6 +569,7 @@ impl Plugin for MusicPlugin {
 #[derive(Resource)]
 struct PendingStream(Option<MusicStream>);
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load_files(asset_server: Res<AssetServer>, mut pending: ResMut<PendingFiles>) {
     // The title piece first: it is the one heard while the rest decode.
     pending.0 = Track::ALL
@@ -575,6 +580,7 @@ fn load_files(asset_server: Res<AssetServer>, mut pending: ResMut<PendingFiles>)
 
 /// Hand every file that has finished loading to its own thread to
 /// decode; a few seconds of Vorbis would stall a frame if decoded here.
+#[cfg(not(target_arch = "wasm32"))]
 fn decode_loaded(
     mut pending: ResMut<PendingFiles>,
     sources: Res<Assets<AudioSource>>,
@@ -600,6 +606,79 @@ fn decode_loaded(
             .expect("spawn music decoder");
         false
     });
+}
+
+#[cfg(target_arch = "wasm32")]
+struct WebDecode {
+    track: Track,
+    handle: Handle<AudioSource>,
+    decoder: Option<<AudioSource as Decodable>::Decoder>,
+    samples: Vec<f32>,
+}
+
+#[cfg(target_arch = "wasm32")]
+fn decode_loaded(
+    mut pending: Local<Option<WebDecode>>,
+    assets: Res<AssetServer>,
+    sources: Res<Assets<AudioSource>>,
+    engine: Res<MusicEngine>,
+) {
+    use bevy::platform::time::Instant;
+
+    let Some(track) = engine.want else { return };
+    if engine
+        .link
+        .library
+        .lock()
+        .is_ok_and(|lib| lib.contains_key(&track))
+    {
+        *pending = None;
+        return;
+    }
+    if pending.as_ref().is_none_or(|job| job.track != track) {
+        *pending = Some(WebDecode {
+            track,
+            handle: assets.load(format!("music/{}.ogg", track.stem())),
+            decoder: None,
+            samples: Vec::new(),
+        });
+    }
+    let Some(job) = pending.as_mut() else { return };
+    let Some(source) = sources.get(&job.handle) else {
+        return;
+    };
+    let decoder = job.decoder.get_or_insert_with(|| source.decoder());
+    let channels = decoder.channels().get();
+    let start = Instant::now();
+    // The browser runs decoding on the same thread as rendering and input.
+    // Yield between chunks, and keep only the new and currently playing PCM.
+    loop {
+        for _ in 0..2048 {
+            let Some(left) = decoder.next() else {
+                if let Some(pcm) = Pcm::new(std::mem::take(&mut job.samples), track) {
+                    if let Ok(mut library) = engine.link.library.lock() {
+                        let playing = engine.link.now().map(|(track, _)| track);
+                        library.retain(|t, _| Some(*t) == playing);
+                    }
+                    engine.link.insert(track, pcm);
+                }
+                *pending = None;
+                return;
+            };
+            let right = if channels == 1 {
+                left
+            } else {
+                decoder.next().unwrap_or(left)
+            };
+            for _ in 2..channels {
+                decoder.next();
+            }
+            job.samples.extend([left, right]);
+        }
+        if start.elapsed() >= std::time::Duration::from_millis(4) {
+            return;
+        }
+    }
 }
 
 fn start_stream(

@@ -330,7 +330,7 @@ fn item_bundle(index: usize, action: MenuAction, label: String, width: f32) -> i
 fn setup_title(mut commands: Commands, mut cursor: ResMut<MenuCursor>, locale: Res<Locale>) {
     let s = locale.s();
     cursor.0 = 0;
-    let items = vec![
+    let items = [
         (MenuAction::SoloSelect, s.solo.to_string()),
         (MenuAction::VsSelect, s.vs_cpu.to_string()),
         (MenuAction::ZoneSelect, s.zone_battle.to_string()),
@@ -338,7 +338,9 @@ fn setup_title(mut commands: Commands, mut cursor: ResMut<MenuCursor>, locale: R
         (MenuAction::Jukebox, s.jukebox.to_string()),
         (MenuAction::Settings, s.settings.to_string()),
         (MenuAction::Quit, s.quit.to_string()),
-    ];
+    ]
+    .into_iter()
+    .filter(|(action, _)| !cfg!(target_arch = "wasm32") || !matches!(action, MenuAction::Quit));
     commands
         .spawn((root_node(), DespawnOnExit(AppState::Title)))
         .with_children(|parent| {
@@ -355,7 +357,7 @@ fn setup_title(mut commands: Commands, mut cursor: ResMut<MenuCursor>, locale: R
                     ..default()
                 },
             ));
-            for (i, (action, label)) in items.into_iter().enumerate() {
+            for (i, (action, label)) in items.enumerate() {
                 parent.spawn(item_bundle(i, action, label, 300.0));
             }
             parent.spawn((
@@ -1144,7 +1146,12 @@ fn setup_settings(
                         MenuAction::AdjustLanguage,
                         MenuAction::ToggleVsync,
                         MenuAction::ToggleFullscreen,
-                    ] {
+                    ]
+                    .into_iter()
+                    .filter(|action| {
+                        !cfg!(target_arch = "wasm32")
+                            || matches!(action, MenuAction::AdjustLanguage)
+                    }) {
                         list.spawn(item_bundle(index, action, String::new(), 420.0));
                         index += 1;
                     }

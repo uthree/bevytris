@@ -4,6 +4,7 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 use crate::core::ai::MAX_STAGE;
@@ -178,10 +179,12 @@ impl Progress {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn progress_path() -> Option<PathBuf> {
     Some(dirs::config_dir()?.join("bevytris").join("progress.ron"))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load_progress() -> Progress {
     let Some(path) = progress_path() else {
         return Progress::default();
@@ -208,6 +211,7 @@ pub fn load_progress() -> Progress {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn save_progress(progress: &Progress) {
     let Some(path) = progress_path() else { return };
     let Some(dir) = path.parent() else { return };
@@ -223,6 +227,19 @@ pub fn save_progress(progress: &Progress) {
         }
         Err(err) => warn!("could not serialize progress: {err}"),
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+const PROGRESS_KEY: &str = "bevytris.progress";
+
+#[cfg(target_arch = "wasm32")]
+pub fn load_progress() -> Progress {
+    crate::web_storage::load(PROGRESS_KEY).unwrap_or_default()
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn save_progress(progress: &Progress) {
+    crate::web_storage::save(PROGRESS_KEY, progress);
 }
 
 /// Debug helper: BEVYTRIS_UNLOCK_ALL=1 opens every stage for this run

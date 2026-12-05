@@ -7,7 +7,9 @@
 use bevy::camera::{Hdr, ScalingMode};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use bevy::window::{MonitorSelection, PresentMode, WindowMode, WindowResizeConstraints};
+use bevy::window::WindowResizeConstraints;
+#[cfg(not(target_arch = "wasm32"))]
+use bevy::window::{MonitorSelection, PresentMode, WindowMode};
 
 mod audio;
 mod background;
@@ -22,6 +24,8 @@ mod progress;
 mod render;
 mod session;
 mod state;
+#[cfg(target_arch = "wasm32")]
+mod web_storage;
 
 /// The engine-independent rules crate, exposed as `crate::core`.
 pub(crate) mod core {
@@ -33,89 +37,99 @@ use state::{AppState, GameMode, PlayState};
 fn main() -> AppExit {
     let settings = config::load_settings();
     let mut app = App::new();
-    app.add_plugins(
-        DefaultPlugins
-            .set(bevy::log::LogPlugin {
-                // The bundled ICU4X data has no CJK segmentation dictionary, so
-                // laying out Japanese text warns on every reshape; the fallback
-                // segmentation is fine for our UI, silence the noise.
-                filter: format!("{},icu_provider=error", bevy::log::DEFAULT_FILTER),
-                ..Default::default()
-            })
-            .set(WindowPlugin {
-                primary_window: Some(Window {
-                    title: "BEVYTRIS".into(),
-                    resolution: (1280, 720).into(),
-                    present_mode: present_mode(settings.vsync),
-                    mode: window_mode(settings.fullscreen),
-                    // Keep the swapchain away from degenerate sizes while the
-                    // user drags the window edges.
-                    resize_constraints: WindowResizeConstraints {
-                        min_width: 640.0,
-                        min_height: 360.0,
-                        ..default()
-                    },
+    let plugins = DefaultPlugins
+        .set(bevy::log::LogPlugin {
+            // The bundled ICU4X data has no CJK segmentation dictionary, so
+            // laying out Japanese text warns on every reshape; the fallback
+            // segmentation is fine for our UI, silence the noise.
+            filter: format!("{},icu_provider=error", bevy::log::DEFAULT_FILTER),
+            ..Default::default()
+        })
+        .set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "BEVYTRIS".into(),
+                resolution: (1280, 720).into(),
+                #[cfg(not(target_arch = "wasm32"))]
+                present_mode: present_mode(settings.vsync),
+                #[cfg(not(target_arch = "wasm32"))]
+                mode: window_mode(settings.fullscreen),
+                #[cfg(target_arch = "wasm32")]
+                canvas: Some("#game".into()),
+                #[cfg(target_arch = "wasm32")]
+                fit_canvas_to_parent: true,
+                // Keep the swapchain away from degenerate sizes while the
+                // user drags the window edges.
+                resize_constraints: WindowResizeConstraints {
+                    min_width: 640.0,
+                    min_height: 360.0,
                     ..default()
-                }),
+                },
                 ..default()
             }),
-    )
-    .insert_resource(ClearColor(Color::srgb(0.02, 0.025, 0.06)))
-    .insert_resource(i18n::Locale(settings.language.resolve()))
-    .insert_resource(settings)
-    // Dev helpers: BEVYTRIS_SCREEN=settings|solo|stages|zones|custom|
-    // music|characters|playing skips the title menu, BEVYTRIS_MODE=sprint|zen|zone|
-    // custom|vs-stage-N|vs-easy|vs-normal|vs-hard preselects the game
-    // mode, BEVYTRIS_UNLOCK_ALL=1 opens all stages,
-    // BEVYTRIS_ZONE_CHARGE=1 starts zone gauges full,
-    // BEVYTRIS_ZEN_LEVEL=N starts a zen run part-way up its ramp, and
-    // BEVYTRIS_SCENE=formation|cyber|galaxy|visualizer|garden|fractal|
-    // sunset|automaton pins the background scene.
-    .insert_state(match std::env::var("BEVYTRIS_SCREEN").as_deref() {
-        Ok("settings") => AppState::Settings,
-        Ok("solo") => AppState::SoloSelect,
-        Ok("stages") => AppState::StageSelect,
-        Ok("zones") => AppState::ZoneSelect,
-        Ok("custom") => AppState::CustomSetup,
-        Ok("music") | Ok("jukebox") => AppState::Jukebox,
-        Ok("characters") | Ok("chars") => AppState::CharacterSelect,
-        Ok("playing") => AppState::Playing,
-        _ => AppState::Title,
-    })
-    .insert_resource(match std::env::var("BEVYTRIS_MODE").as_deref() {
-        Ok("sprint") => GameMode::Sprint,
-        Ok("zen") => GameMode::Zen,
-        Ok("zone") => GameMode::ZoneBattle { stage: 15 },
-        Ok("custom") => GameMode::Custom,
-        Ok("vs-easy") => GameMode::VsCpu { stage: 5 },
-        Ok("vs-normal") => GameMode::VsCpu { stage: 15 },
-        Ok("vs-hard") => GameMode::VsCpu { stage: 25 },
-        Ok(mode) => match mode.strip_prefix("vs-stage-").and_then(|n| n.parse().ok()) {
-            Some(stage) => GameMode::VsCpu { stage },
-            None => GameMode::Single,
-        },
-        _ => GameMode::Single,
-    })
-    .insert_resource(progress::load_progress_with_env())
-    .add_sub_state::<PlayState>()
-    .add_plugins((
-        i18n::I18nPlugin,
-        input::PadInputPlugin,
-        audio::GameAudioPlugin,
-        music::MusicPlugin,
-        session::SessionPlugin,
-        render::RenderPlugin,
-        background::BackgroundPlugin,
-        effects::EffectsPlugin,
-        character::CharacterPlugin,
-        menu::MenuPlugin,
-    ))
-    .add_systems(PreStartup, use_misaki_font)
-    .add_systems(Startup, setup_camera)
-    .add_systems(
-        Update,
-        (fullscreen_hotkey, apply_window_settings, sync_ui_scale),
-    );
+            ..default()
+        });
+    #[cfg(target_arch = "wasm32")]
+    let plugins = plugins.set(bevy::asset::AssetPlugin {
+        meta_check: bevy::asset::AssetMetaCheck::Never,
+        ..default()
+    });
+    app.add_plugins(plugins)
+        .insert_resource(ClearColor(Color::srgb(0.02, 0.025, 0.06)))
+        .insert_resource(i18n::Locale(settings.language.resolve()))
+        .insert_resource(settings)
+        // Dev helpers: BEVYTRIS_SCREEN=settings|solo|stages|zones|custom|
+        // music|characters|playing skips the title menu, BEVYTRIS_MODE=sprint|zen|zone|
+        // custom|vs-stage-N|vs-easy|vs-normal|vs-hard preselects the game
+        // mode, BEVYTRIS_UNLOCK_ALL=1 opens all stages,
+        // BEVYTRIS_ZONE_CHARGE=1 starts zone gauges full,
+        // BEVYTRIS_ZEN_LEVEL=N starts a zen run part-way up its ramp, and
+        // BEVYTRIS_SCENE=formation|cyber|galaxy|visualizer|garden|fractal|
+        // sunset|automaton pins the background scene.
+        .insert_state(match std::env::var("BEVYTRIS_SCREEN").as_deref() {
+            Ok("settings") => AppState::Settings,
+            Ok("solo") => AppState::SoloSelect,
+            Ok("stages") => AppState::StageSelect,
+            Ok("zones") => AppState::ZoneSelect,
+            Ok("custom") => AppState::CustomSetup,
+            Ok("music") | Ok("jukebox") => AppState::Jukebox,
+            Ok("characters") | Ok("chars") => AppState::CharacterSelect,
+            Ok("playing") => AppState::Playing,
+            _ => AppState::Title,
+        })
+        .insert_resource(match std::env::var("BEVYTRIS_MODE").as_deref() {
+            Ok("sprint") => GameMode::Sprint,
+            Ok("zen") => GameMode::Zen,
+            Ok("zone") => GameMode::ZoneBattle { stage: 15 },
+            Ok("custom") => GameMode::Custom,
+            Ok("vs-easy") => GameMode::VsCpu { stage: 5 },
+            Ok("vs-normal") => GameMode::VsCpu { stage: 15 },
+            Ok("vs-hard") => GameMode::VsCpu { stage: 25 },
+            Ok(mode) => match mode.strip_prefix("vs-stage-").and_then(|n| n.parse().ok()) {
+                Some(stage) => GameMode::VsCpu { stage },
+                None => GameMode::Single,
+            },
+            _ => GameMode::Single,
+        })
+        .insert_resource(progress::load_progress_with_env())
+        .add_sub_state::<PlayState>()
+        .add_plugins((
+            i18n::I18nPlugin,
+            input::PadInputPlugin,
+            audio::GameAudioPlugin,
+            music::MusicPlugin,
+            session::SessionPlugin,
+            render::RenderPlugin,
+            background::BackgroundPlugin,
+            effects::EffectsPlugin,
+            character::CharacterPlugin,
+            menu::MenuPlugin,
+        ))
+        .add_systems(PreStartup, use_misaki_font)
+        .add_systems(Startup, setup_camera)
+        .add_systems(Update, sync_ui_scale);
+
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_systems(Update, (fullscreen_hotkey, apply_window_settings));
 
     // Workaround for https://github.com/bevyengine/bevy/issues/20141:
     // on Windows, `Continuous` mode drives frames solely through the
@@ -150,6 +164,7 @@ fn use_misaki_font(mut fonts: ResMut<Assets<Font>>) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn present_mode(vsync: bool) -> PresentMode {
     if vsync {
         PresentMode::AutoVsync
@@ -159,6 +174,7 @@ fn present_mode(vsync: bool) -> PresentMode {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn window_mode(fullscreen: bool) -> WindowMode {
     if fullscreen {
         WindowMode::BorderlessFullscreen(MonitorSelection::Current)
@@ -168,6 +184,7 @@ fn window_mode(fullscreen: bool) -> WindowMode {
 }
 
 /// F11 toggles fullscreen from anywhere (persisted like the settings row).
+#[cfg(not(target_arch = "wasm32"))]
 fn fullscreen_hotkey(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<config::GameSettings>) {
     if keys.just_pressed(KeyCode::F11) {
         settings.fullscreen = !settings.fullscreen;
@@ -176,6 +193,7 @@ fn fullscreen_hotkey(keys: Res<ButtonInput<KeyCode>>, mut settings: ResMut<confi
 }
 
 /// Live-apply the VSync / Fullscreen toggles.
+#[cfg(not(target_arch = "wasm32"))]
 fn apply_window_settings(settings: Res<config::GameSettings>, mut windows: Query<&mut Window>) {
     if !settings.is_changed() {
         return;

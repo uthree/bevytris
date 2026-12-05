@@ -24,16 +24,20 @@
 //! tests and the `std::fs` half is a thin shim over them.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+#[cfg(any(not(target_arch = "wasm32"), test))]
+use std::path::Path;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::PathBuf;
 
+#[cfg(not(target_arch = "wasm32"))]
 use bevy::asset::io::file::FileAssetReader;
 use bevy::audio::Volume;
 use bevy::prelude::*;
+use crate::i18n::Locale;
 use bevy::sprite::Anchor;
 use serde::Deserialize;
 
 use crate::config::GameSettings;
-use crate::i18n::Locale;
 use crate::core::game::{ClearKind, GameEvent, LineClear};
 use crate::emissive;
 use crate::render::{BoardTheme, CELL_Z};
@@ -564,6 +568,7 @@ fn parse_metadata(text: &str) -> Result<CharacterMeta, String> {
 /// all. Sniffing the header is the cheapest way to catch the commonest
 /// authoring mistake by a mile: a JPEG (or a whole different file) saved
 /// under a `.png` name.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn png_dimensions(head: &[u8]) -> Option<(u32, u32)> {
     const MAGIC: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
     if head.len() < 24 || head[..8] != MAGIC || &head[12..16] != b"IHDR" {
@@ -576,6 +581,7 @@ fn png_dimensions(head: &[u8]) -> Option<(u32, u32)> {
 
 /// Is this a RIFF/WAVE file? Bevy is built with the `wav` feature only, so
 /// anything else under `voices/` would decode to silence with no clue why.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn is_riff_wave(head: &[u8]) -> bool {
     head.len() >= 12 && &head[..4] == b"RIFF" && &head[8..12] == b"WAVE"
 }
@@ -583,8 +589,11 @@ fn is_riff_wave(head: &[u8]) -> bool {
 /// The WAVE format tags this build can actually play: uncompressed PCM and
 /// IEEE float. Anything else — mu-law, ADPCM, an mp3 in a RIFF wrapper —
 /// is a format the decoder will refuse.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 const WAVE_PCM: u16 = 1;
+#[cfg(any(not(target_arch = "wasm32"), test))]
 const WAVE_IEEE_FLOAT: u16 = 3;
+#[cfg(any(not(target_arch = "wasm32"), test))]
 const WAVE_EXTENSIBLE: u16 = 0xFFFE;
 
 /// Walk a RIFF file's chunk list and check that it is really playable.
@@ -598,6 +607,7 @@ const WAVE_EXTENSIBLE: u16 = 0xFFFE;
 /// Chunk payloads are skipped rather than read, which matters: `say` writes
 /// a four-kilobyte `FLLR` pad between `fmt ` and `data`, so the interesting
 /// headers are nowhere near the front of the file.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn wav_ok(path: &Path) -> Result<(), String> {
     use std::io::{Read, Seek, SeekFrom};
 
@@ -656,6 +666,7 @@ fn wav_ok(path: &Path) -> Result<(), String> {
 
 /// Levenshtein distance, capped — only used to turn `tetriss.wav` into a
 /// "did you mean" line, so it never needs to be fast.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn edit_distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
@@ -674,6 +685,7 @@ fn edit_distance(a: &str, b: &str) -> usize {
 
 /// Every file name a `voices/` folder may hold, named lines and spoken
 /// numbers alike.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn voice_file_stems() -> Vec<String> {
     VoiceKind::ALL
         .iter()
@@ -685,6 +697,7 @@ fn voice_file_stems() -> Vec<String> {
 /// The voice file this name was probably meant to be. `count_3.wav` for
 /// `count_03.wav` is the single likeliest slip a pack can make, which is
 /// why the numbers are in the candidate list too.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn nearest_voice_name(stem: &str) -> Option<String> {
     voice_file_stems()
         .into_iter()
@@ -775,6 +788,7 @@ fn cutin_for_clear(c: &LineClear) -> Option<CutInKind> {
 /// `AssetServer` itself resolves against — the crate root under `cargo
 /// run`, the executable's directory in a shipped build — so this cannot
 /// drift away from where the handles are loaded from.
+#[cfg(not(target_arch = "wasm32"))]
 fn characters_dir() -> PathBuf {
     FileAssetReader::get_base_path()
         .join("assets")
@@ -784,14 +798,19 @@ fn characters_dir() -> PathBuf {
 /// Caps. A character pack is art, not a payload: anything past these is a
 /// mistake or an attack, and either way we are better off saying so than
 /// loading it.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 const MAX_META_BYTES: u64 = 64 * 1024;
+#[cfg(any(not(target_arch = "wasm32"), test))]
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+#[cfg(any(not(target_arch = "wasm32"), test))]
 const MAX_AUDIO_BYTES: u64 = 4 * 1024 * 1024;
+#[cfg(any(not(target_arch = "wasm32"), test))]
 const MAX_IMAGE_EDGE: u32 = 4096;
 const MAX_ROSTER: usize = 32;
 
 /// Read `head_len` bytes off the front of a file, refusing anything over
 /// `max_bytes` before it is opened.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn peek(path: &Path, max_bytes: u64, head_len: usize) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
@@ -812,6 +831,7 @@ fn peek(path: &Path, max_bytes: u64, head_len: usize) -> Result<Vec<u8>, String>
 /// Scan `assets/characters/`. Returns the roster and every complaint, in
 /// that order. A missing directory is not a complaint — a build that ships
 /// no characters is a legitimate build.
+#[cfg(not(target_arch = "wasm32"))]
 fn scan_characters() -> (Vec<Character>, Vec<String>) {
     let dir = characters_dir();
     let mut issues: Vec<String> = Vec::new();
@@ -864,6 +884,52 @@ fn scan_characters() -> (Vec<Character>, Vec<String>) {
     (found, issues)
 }
 
+#[cfg(target_arch = "wasm32")]
+fn scan_characters() -> (Vec<Character>, Vec<String>) {
+    type Pack = (&'static str, &'static str, &'static [&'static str]);
+    let manifest: &[Pack] = include!(concat!(env!("OUT_DIR"), "/web_characters.rs"));
+    let mut roster = Vec::new();
+    let mut issues = Vec::new();
+    for &(id, text, files) in manifest {
+        if !valid_id(id)
+            || roster
+                .iter()
+                .any(|c: &Character| c.id.eq_ignore_ascii_case(id))
+        {
+            issues.push(format!("{id}: invalid or duplicate character id"));
+            continue;
+        }
+        let meta = match parse_metadata(text) {
+            Ok(meta) => meta,
+            Err(why) => {
+                issues.push(format!("{id}: metadata.json — {why}"));
+                continue;
+            }
+        };
+        let mut own = Vec::new();
+        let mut character = finalize(id, meta, &mut own);
+        let find = |folder: &str, file: &str, _: &mut Vec<String>| {
+            files
+                .contains(&format!("{folder}/{file}").as_str())
+                .then(|| asset_path(id, folder, file))
+        };
+        if set_character_assets(&mut character, find, &mut own) {
+            character.issues.clone_from(&own);
+            roster.push(character);
+        }
+        issues.append(&mut own);
+    }
+    if roster.len() > MAX_ROSTER {
+        issues.push(format!(
+            "{} characters installed; only the first {MAX_ROSTER} are shown",
+            roster.len()
+        ));
+        roster.truncate(MAX_ROSTER);
+    }
+    (roster, issues)
+}
+
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn load_character(dir: &Path, id: &str, issues: &mut Vec<String>) -> Option<Character> {
     let meta_path = dir.join("metadata.json");
     let head = match peek(&meta_path, MAX_META_BYTES, MAX_META_BYTES as usize) {
@@ -890,73 +956,29 @@ fn load_character(dir: &Path, id: &str, issues: &mut Vec<String>) -> Option<Char
     let mut own: Vec<String> = Vec::new();
     let mut character = finalize(id, meta, &mut own);
 
-    // Images. A character with no usable standing art has nothing to show
-    // on the board, so it is not offered at all.
-    for (slot, file) in [(0usize, "standing_right.png"), (1, "standing_left.png")] {
-        let path = dir.join("images").join(file);
-        if !path.exists() {
-            continue;
-        }
-        match image_ok(&path) {
-            Ok(()) => character.standing[slot] = Some(asset_path(id, "images", file)),
-            Err(why) => own.push(format!("{id}/{file}: {why}")),
-        }
-    }
-    if character.standing.iter().all(Option::is_none) {
-        issues.push(format!(
-            "{id}: no usable standing art (images/standing_right.png or images/standing_left.png)"
-        ));
-        issues.append(&mut own);
-        return None;
-    }
-    for (file, slot) in [
-        ("cutin.png", None),
-        ("icon.png", None),
-        ("win.png", Some(0usize)),
-        ("lose.png", Some(1)),
-    ] {
-        let path = dir.join("images").join(file);
-        if !path.exists() {
-            continue;
-        }
-        match image_ok(&path) {
-            Ok(()) => {
-                let asset = asset_path(id, "images", file);
-                match (file, slot) {
-                    (_, Some(i)) => character.result[i] = Some(asset),
-                    ("icon.png", _) => character.icon = Some(asset),
-                    _ => character.cutin = Some(asset),
-                }
-            }
-            Err(why) => own.push(format!("{id}/{file}: {why}")),
-        }
-    }
-
-    // Voices. All optional, so a missing one is silence rather than a
-    // complaint — but a file that looks like a *misspelled* voice is worth
-    // saying out loud, because it is indistinguishable from silence.
-    let voices = dir.join("voices");
-    let take = |stem: &str, own: &mut Vec<String>| {
-        let file = format!("{stem}.wav");
-        let path = voices.join(&file);
+    let find = |folder: &str, file: &str, own: &mut Vec<String>| {
+        let path = dir.join(folder).join(file);
         if !path.exists() {
             return None;
         }
-        match wav_ok(&path) {
-            Ok(()) => Some(asset_path(id, "voices", &file)),
+        let validation = if folder == "images" {
+            image_ok(&path)
+        } else {
+            wav_ok(&path)
+        };
+        match validation {
+            Ok(()) => Some(asset_path(id, folder, file)),
             Err(why) => {
-                own.push(format!("{id}/voices/{file}: {why}"));
+                own.push(format!("{id}/{folder}/{file}: {why}"));
                 None
             }
         }
     };
-    for (i, kind) in VoiceKind::ALL.iter().enumerate() {
-        character.voices[i] = take(kind.file_stem(), &mut own);
+    if !set_character_assets(&mut character, find, &mut own) {
+        issues.append(&mut own);
+        return None;
     }
-    for n in 1..=COUNT_MAX {
-        character.counts[(n - 1) as usize] = take(&count_stem(n), &mut own);
-    }
-    if let Ok(extra) = std::fs::read_dir(&voices) {
+    if let Ok(extra) = std::fs::read_dir(dir.join("voices")) {
         let known = voice_file_stems();
         for entry in extra.flatten() {
             let name = entry.file_name();
@@ -978,6 +1000,39 @@ fn load_character(dir: &Path, id: &str, issues: &mut Vec<String>) -> Option<Char
     Some(character)
 }
 
+fn set_character_assets(
+    character: &mut Character,
+    find: impl Fn(&str, &str, &mut Vec<String>) -> Option<String>,
+    issues: &mut Vec<String>,
+) -> bool {
+    let id = &character.id;
+    character.standing = [
+        find("images", "standing_right.png", issues),
+        find("images", "standing_left.png", issues),
+    ];
+    if character.standing.iter().all(Option::is_none) {
+        issues.push(format!(
+            "{id}: no usable standing art (images/standing_right.png or images/standing_left.png)"
+        ));
+        return false;
+    }
+    character.cutin = find("images", "cutin.png", issues);
+    character.icon = find("images", "icon.png", issues);
+    character.result = [
+        find("images", "win.png", issues),
+        find("images", "lose.png", issues),
+    ];
+    for (i, kind) in VoiceKind::ALL.iter().enumerate() {
+        character.voices[i] = find("voices", &format!("{}.wav", kind.file_stem()), issues);
+    }
+    for n in 1..=COUNT_MAX {
+        character.counts[(n - 1) as usize] =
+            find("voices", &format!("{}.wav", count_stem(n)), issues);
+    }
+    true
+}
+
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn image_ok(path: &Path) -> Result<(), String> {
     let head = peek(path, MAX_IMAGE_BYTES, 24)?;
     match png_dimensions(&head) {

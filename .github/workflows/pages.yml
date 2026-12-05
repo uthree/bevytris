@@ -1,0 +1,70 @@
+name: Browser build and GitHub Pages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm32-unknown-unknown
+
+      - name: Build WebAssembly
+        run: cargo build --locked --release --target wasm32-unknown-unknown
+
+      - name: Package the site
+        shell: bash
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{ getline; gsub(/"/, "", $3); print $3 }' Cargo.lock)
+          archive="wasm-bindgen-${version}-x86_64-unknown-linux-musl.tar.gz"
+          url="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${version}/${archive}"
+          curl --fail --silent --show-error --location --retry 3 --remote-name "$url"
+          curl --fail --silent --show-error --location --retry 3 --remote-name "$url.sha256sum"
+          read -r digest _ < "$archive.sha256sum"
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum --check -
+          tar -xf "$archive"
+          mkdir -p target/pages
+          cp web/index.html web/play.js LICENSE target/pages/
+          cp -R assets target/pages/
+          "./${archive%.tar.gz}/wasm-bindgen" --target web --no-typescript \
+            --out-dir target/pages target/wasm32-unknown-unknown/release/bevytris.wasm
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: target/pages
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

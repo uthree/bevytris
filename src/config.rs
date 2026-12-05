@@ -13,6 +13,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::hash::Hash;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1062,10 +1063,12 @@ impl GameSettings {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn settings_path() -> Option<PathBuf> {
     Some(dirs::config_dir()?.join("bevytris").join("settings.ron"))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load_settings() -> GameSettings {
     let Some(path) = settings_path() else {
         return GameSettings::default();
@@ -1082,6 +1085,7 @@ pub fn load_settings() -> GameSettings {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn save_settings(settings: &GameSettings) {
     let Some(path) = settings_path() else {
         return;
@@ -1101,6 +1105,21 @@ pub fn save_settings(settings: &GameSettings) {
         }
         Err(err) => warn!("could not serialize settings: {err}"),
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+const SETTINGS_KEY: &str = "bevytris.settings";
+
+#[cfg(target_arch = "wasm32")]
+pub fn load_settings() -> GameSettings {
+    crate::web_storage::load(SETTINGS_KEY)
+        .map(GameSettings::from_file)
+        .unwrap_or_default()
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn save_settings(settings: &GameSettings) {
+    crate::web_storage::save(SETTINGS_KEY, &settings.to_file());
 }
 
 #[cfg(test)]
